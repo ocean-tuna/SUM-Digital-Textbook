@@ -1,0 +1,25 @@
+\chapter{RID 0x05F6: Additional Authenticated of Soft Parts}
+\label{AddAuth}
+
+The AdditionalAuthFlag is used by the ECU software components (e.g., host bootloader) responsible for updating the ECU soft parts to determine if additional authentication data is required to verify the authenticity of the digital signatures associated with the soft part update.
+
+To enable the port interfaces needed for updating the Addition Authentication Flag, please consider the following:
+\begin{itemize}
+\item \textit{SscGeneral/AdditionalAuthSoftPartSupported} is set to TRUE.
+\item NVM block configuration for 0x0613 must be referenced with the configured parameter \textit{SscGeneral/SscNvmAddlAuthFlagBlockRef }
+\item Csm job needed to compute the hash must be referenced using the configured parameter \textit{SscConfigSet/SscCsmReferences/SscMacGenerateUnlockKeyJobRef}
+\item Csm job needed to compute the MAC using the RAM\_KEY must be referenced using the configured parameter \textit{SscConfigSet/SscCsmReferences/SscMacGenerateRamKeyJobRef}
+\item Csm job needed to verify the MAC using the RAM\_KEY must be referenced using the configured parameter \textit{SscConfigSet/SscCsmReferences/SscMacVerifyRamKeyJobRef}
+\item Connect all the ports related to this feature to NvM.
+\item Connect all the ports related to verify job, mac generation with RAM\_KEY, \newline KeyManagement (RAM\_KEY) and RbSheLoadPlainKey to Csm.
+
+\textbf{NOTE:} SSC only writes the AdditionalAuthFlag to a shared NvM block, which Bootloader reads to determine if additional authentication is required (per CYS4001 §8.2.5). So the user shall ensure that the NvM block for AdditionalAuthFlag is correctly configured in both App and Bootloader. Also presence of RID \code{0x05F6} in the bootloader for this functionality.
+
+\end{itemize}
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.5]{images/Ssc_ref_AddAuth.png}
+	\caption{Reference to RID 0x05F6 configuration in Dcm.}
+	\label{fig:rid_AddAuth_ref}
+\end{figure}

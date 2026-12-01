@@ -1,0 +1,73 @@
+\chapter{DTC Handling}
+
+\section{U19A3\_54 Key Table Not Provisioned}
+\label{sec:194354config}
+The main function of SUM\_SSC verifies the following conditions. The DTC U19A3\_54 must be set of at least one of these conditions is meet:
+
+\begin{itemize}
+	\item The Authoritative Counter reaches its maximum value.
+	\item The EKPSF is 0x00 and the MEC is equal to 0x00.
+	\item Upon receipt of key empty error (ERC\_KEY\_EMPTY) from the security peripheral (SECP).
+\end{itemize}
+\noindent
+If SscGeneral/InVehicleMessageAuthentictnSupprted = True and the IVMAS value evaluated at run-time = True, SUM\_SSC needs two things to manage the DTC U19A3\_54:
+
+\begin{itemize}
+	\item Set the initial frequency of the test using the parameter \textbf{SscDtc19A354TestFreqInit} under the container SscGeneral;
+	\item Connect the ports between SUM\_SSC and SUM\_SSFM-ERRH relative to the interface\\ \textit{SSC\_ERRH\_DTC\_19A3\_54\_Status}.
+\end{itemize}
+\noindent
+If the Test Enable Criteria are satisfied, SUM\_SSC notifies SUM\_SSFM-ERRH about a configuration failure and calls Ssc\_Internal\_ErrorHook.
+Upon receipt of the notification, SUM\_SSFM-ERRH sets the DTC U19A3\_54 to the Dem.
+
+\section{U1961 Security Peripheral Performance - Performance or incorrect operation}
+The DTC U1961 is directly managed by SUM\_SSFM-ERRH.
+
+\section{U19A3-8A Unable to Authenticate Serial Data Message}
+\label{sec:UnableAuthMessage}
+If \textit{SscGeneral/InVehicleMessageAuthentictnSupprted} = True and the IVMAS value evaluated at run-time = True, SUM\_SSC notifies SUM\_SSFM-ERRH of failed MAC verification events with a 
+given key slot through the SSC\_E\_KeySlotVerify$<$n$>$ interface. If the Test Enable Criteria are satisfied and the test fail criteria are verified, SUM\_SSFM-ERRH sets the DTC U19A3-8A to the Dem.\\ \\
+
+SUM\_SSC notifies SUM\_SSFM-ERRH only if:
+\begin{itemize}
+  \item Signal-based case: for at least one PN associated to the authenticated message, the delay from it PN activation is elapsed. To check this condition, a set of port connection 
+between SUM\_SSC and SUM\_PNC must be done. You need to connect the ports related to the interface PN\_DTC\_Allowed$<$n$>$. The S/R ports have as short name “PN\_DTC\_Allowed\_PN\_Name”, 
+so you can easily identify the pairs through the PN names.
+  \item Service-based case: the DTC\_Allowed received from SPM through the ServiceActivationStatusNotification interface is set to True.
+  Please note that this notification about the MAC Verification status is related to the node receiving service-based messages (one notification per KSN). For non-SD messages, SUM\_SSC updates 
+  an internal DTC\_Allowed flag associated to the node (KSN), depending on the serviceID received and based on SUM\_SPM DTC\_Allowed status. The SUM\_SSFM-ERRH is then notified if this internal flag
+  is set to TRUE. For SD messages, the current SUM\_SSC implementation, allows always the notification about the MAC Verification status to SUM\_SSFM-ERRH.
+\end{itemize}
+
+
+\section{U19A3 57 Control Module - Invalid/Incompatible Configuration}
+\label{sec:DtcU19A357}
+In the initialization function SUM\_SSC verifies if:
+\begin{itemize}
+	\item the MACT has more than one active \(sub\)-entry for the same Authentication\_ID
+	\item any of the Key Slot number configured into the MACT is greater than NOKSS
+	\item ISPKSP is equal to 0x00 and the value of IVMAS at run-time is not equal to 0x00
+	\item ISPKSP is equal to 0x01 and NOKSS is not greater than 0x00
+	\item ISPKSP is equal to 0x00 and NOKSS is greater than 0x00.
+\end{itemize}
+These conditions are not evaluated if the configuration parameter SscGeneral/InVehicleMessageAuthentictnSupprted is set to False.\\
+If the conditions are verified, SUM\_SSC notifies SUM\_SSFM-ERRH about a configuration failure and calls Ssc\_Internal\_ErrorHook\(\).\\
+Upon receipt of the notification, SUM\_SSFM-ERRH sets the DTC U19A3 with failure code 57 to the Dem.\\
+
+The following conditions are verified also at SUM\_SSC configuration time. If any of such conditions is met, it leads to a configuration failure that is notified directly to the user:
+\begin{itemize}
+	\item If any of the Key Slot number configured into the MACT is greater than \\SscGeneral/SscNumberOfKeySlotsSupported
+	\item If SscGeneral/IntgrtedSecrtyPeriphrlKeyStrgPresent is equal to False and \\SscGeneral/InVehicleMessageAuthentictnSupprted is not equal to False.
+	\item If SscGeneral/IntgrtedSecrtyPeriphrlKeyStrgPresent is equal to True and \\SscGeneral/SscNumberOfKeySlotsSupported is not greater than 0x00.
+	\item If SscGeneral/IntgrtedSecrtyPeriphrlKeyStrgPresent is equal to False and \\SscGeneral/SscNumberOfKeySlotsSupported is greater than 0x00.
+\end{itemize}
+Besides, the DTC U19A3 57 will be reported if there is no CsmJobId found that corresponds to the provided Authentication\_Id.
+
+\section{U198C 54 “Primary Security Information - Missing Setup/Learn” - Test Frequency configuration}
+Test Frequency of the DTC U198C 54 can be configured with the parameter SscGeneral/\\SscDTC\_U198xTestFrequency.
+
+\section{U198C 49 “Primary Security Internal Electronic Failure”}
+\label{sec:U198C49}
+The SSC module transmits the KP\_Keys\_Provisioned\_flag value to the ERRH module, via the \\SSC\_SSFM\_KPKeysProvisioned port interface, as this flag is used for the failure/pass criteria of DTC U198C 49.
+
+\textbf{Note}: The DTC is handled by the ERRH module.

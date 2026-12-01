@@ -1,0 +1,36 @@
+@startuml sequenceReadAPSRKPInfo
+<style>
+activity {
+  StartColor #B8CED9
+  EndColor #B8CED9
+  BackgroundColor #B8CED9
+  LineColor black
+  FontName Bitstream Vera Sans
+}
+diamond {
+    BackgroundColor #B8CED9
+    LineColor black
+    FontColor black
+    FontName Bitstream Vera Sans
+    FontSize 13
+  }
+arrow {
+    LineColor black
+    FontColor black
+    FontName Bitstream Vera Sans
+    FontSize 13
+  }
+</style>
+start
+: APSRKP_ECU_ID[i] = ValidCysBlock_StartAddress->CysRegionInfo.ECU_ID[i] \n APSRKP_ECU_ID_Extension[i] = ValidCysBlock_StartAddress->CysRegionInfo.ECU_ID_Extension[i] \n APSRKP_Region = ValidCysBlock_StartAddress->CysRegionInfo.Region;
+if (APSRKP_Region < 0x0F ?) then (yes)
+ :APSRKPC_flag = TRUE \n Root_Public_Key_Hash = ValidCysBlock_StartAddress->CysRegionInfo.RPuk;
+endif
+if (ValidCysBlock_StartAddress->KPKeyInfo.KP_Key_Info_valid == 0x55u ?) then (yes)
+ :KP_Keys_Provisioned_flag = TRUE \n APSRKP_KP_UID[i] = ValidCysBlock_StartAddress->KPKeyInfo.KP_UID[i];
+ if (APSRKPC_flag == TRUE ?) then (yes)
+  :Set KP Key M1-M3 according to APSRKP_Region;   
+ endif
+endif
+stop
+@enduml

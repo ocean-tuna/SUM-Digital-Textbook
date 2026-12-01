@@ -1,0 +1,27 @@
+@startuml sequencediagramnormalunlock
+skinparam sequence {
+ArrowColor black
+ArrowFontName Bitstream Vera Sans
+LifeLineBorderColor black
+LifeLineBackgroundColor black
+
+ParticipantBorderColor black
+ParticipantBackgroundColor #B8CED9
+ParticipantFontName Bitstream Vera Sans
+ParticipantFontSize 13
+ParticipantFontColor black
+}
+participant "Tester Tool" as Tester
+participant "ECU (User Code)" as ECU
+participant "SUM_SSC" as SSC
+Tester -> ECU : Security Access 0x27 RequestSeed
+ECU -> SSC : GetSeed request
+note right : Generate RN[15] \n Seed[31] = (ECU_ID[16] | RN[15])
+SSC -> ECU : GetSeed response
+ECU -> Tester : Response to SecurityAccess 0x27 requestSeed
+note left: Challenge[32] = (Subfunction[1] | Seed[31]) \n SESSION_KEY[16]= MAC(UNLOCK_ECU_KEY, Challenge) \n Response_Tool[12] = MAC(SESSION_KEY, 0xFF[16])
+ECU -> SSC : CompareKey request
+note right: SESSION_KEY[16]=MAC(UNLOCK_ECU_KEY, Challenge) \n Response_ECU[12]=MAC(SESSION_KEY, 0xFF[16]) \n Response_ECU == Response_Tool ?
+SSC -> ECU: CompareKey response
+ECU -> Tester : Response to SecurityAccess 0x27 sendKey
+@enduml

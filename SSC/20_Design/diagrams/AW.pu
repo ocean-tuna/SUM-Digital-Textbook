@@ -1,0 +1,56 @@
+@startuml AW_Handling
+actor Ssc_GetRxFreshness
+participant "Ssc_isValidFV_WithinAcceptanceWindow" as Ssc
+participant "Ssc_RxServiceMsg\n_RecordHighestFV_Config[]" as Config
+participant "Ssc\n_VerificationStatusService" as StatusService
+
+Ssc_GetRxFreshness -> Ssc: Call Ssc_isValidFV_WithinAcceptanceWindow
+
+loop for each Rx service-based message to find valid entry
+    Ssc -> Ssc: Get msg FVID (KSN)
+    Ssc -> Ssc: Check if entry found in list record HighestFVSeen
+end
+
+alt if entry found
+    Ssc -> Config: Get RecordHighestFV_index in list record HighestFVSeen
+    Ssc -> Config: Get HighestFVSeen and SecOC_RxAcceptanceWindow  
+
+    alt if freshnessValue64 > HighestFVSeen
+        Ssc -> Ssc: Set result to E_OK
+		Ssc -> Ssc_GetRxFreshness: Return entry found and Trigger for MAC verification
+        Ssc -> StatusService: Check for MAC verification Status
+
+        alt if Status is successful
+            Ssc -> Config: Update HighestFVSeen with freshnessValue64        
+        end
+    else
+	alt if freshnessValue64 >= (HighestFVSeen - SecOC_RxAcceptanceWindow)
+		Ssc -> Ssc: Check if Msg already accepted
+
+		alt if corresponding bit in AW is 0
+			Ssc -> Ssc: Set result to E_OK
+			Ssc -> Ssc_GetRxFreshness: Return entry found and Trigger for MAC verification
+			Ssc -> StatusService: Check for MAC verification Status
+
+			alt if Status is successful
+				Ssc -> Config: Set corresponding bit in AW to 1        
+			end
+		else
+			Ssc -> Ssc: Set result to E_NOT_OK
+			Ssc -> Ssc_GetRxFreshness: Return entry found but Msg already Processed
+			Ssc -> Ssc: Set MAC_Active_Fail in ECU Operational Monitor
+		end    
+        else
+		alt if freshnessValue64 == HighestFVSeen
+			Ssc -> Ssc: Set result to E_NOT_OK
+			Ssc -> Ssc_GetRxFreshness: Return entry found but Msg already Processed
+			Ssc -> Ssc: Set MAC_Active_Fail in ECU Operational Monitor        
+		end
+        end
+    end
+else
+    Ssc -> Ssc: Set result to E_NOT_OK
+    Ssc -> Ssc: Set MAC_Active_Fail in ECU Operational Monitor
+end
+
+@enduml

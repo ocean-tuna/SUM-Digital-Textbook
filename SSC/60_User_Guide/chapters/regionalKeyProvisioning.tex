@@ -1,0 +1,241 @@
+\chapter{Assembly Plant and Service Regional Key Provisioning - APSRKP}
+\label{APSRKP}
+ 
+\section{APSRKP Support}
+The support to the feature APSRKP is enabled by setting the configuration parameter \\ \textit{SscGeneral/SscAPSRKP\_Support} to TRUE. \\
+
+If APSRKP support is enabled, SSC:
+\begin{itemize}
+\item extracts the required information from the Cys Info Blocks and the Default Root Public Keys stored in APSRKP Boot Info Block.
+\item implements the required interfaces and logic for supporting DIDs 0xE0B1, 0xE0B2 and 0xE0B3.
+\item supports key provisioning routine RID 0x0200 using SHE Memory Update Messages M1-M3 (Control Options 2-4) encrypted with the ECU regional KP Key.
+\item implements the required interfaces and logic for supporting DIDs 0x0613, 0x0614.
+\end{itemize}  
+
+The DID 0xE0B4 instead is mandatory and shall be supported by all ECU.
+
+When enabling the APSRKP support, consider the following configuration:
+
+\begin{itemize}
+\item Adjust the microcontroller's flash memory page size by modifying the configuration parameter \texttt{Ssc\_Microcontrollers\_Flash\_Page\_Size} to ensure CysInfoBlock structure compatibility with the FBL (Flash Boot Loader). This parameter can be set to:
+\begin{itemize}
+\item \textit{CIB\_STRUCT\_256} - Reserved field sizes: Reserved2[255], Reserved3[240], Reserved4[255]
+\item \textit{CIB\_STRUCT\_512} - Reserved field sizes: Reserved2[511], Reserved3[496], Reserved4[511]
+\end{itemize}
+\textbf{Note:} The CysInfoBlock structure size depends on the above configuration parameter to ensure compatibility with the FBL implementation.
+
+\item Add the subcontainer SscConfigSet/SscAPSRKP for configuring the memory addresses of the Cys Info Blocks, the APS Regional Key Provisioning Supported for DID 0xE0B4 and the memory address of the Default Root Public Key - Region 0 stored in APSRKP Boot Info Block.
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.7]{images/APSRKP_container.png}
+	\caption{SscConfigSet/SscAPSRKP subcontainer}
+\end{figure}
+
+\item Configure the memory address of the Default Root Public Key - Region 0 stored inside the APSRKP Boot Info Block (Fig. \ref{Fig:APSRKP_Boot_addrs}). The expected format is 4 Bytes in hexadecimal notation.
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.7]{images/APSRKP_defaultRpuK.png}
+	\caption{Configuration of the memory address of APSRKP Boot Info Block: Default Root Public Key - Region 0}
+	\label{Fig:APSRKP_Boot_addrs}
+\end{figure}
+
+\item Add a SscCysInfoBlock container per each Cys Info Block to be configured (CysInfoBlockA and CysInfoBlockB) as depicted in Fig. \ref{Fig:cysInfoBlock_container}
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.7]{images/APSRKP_cysInfoBlocks_container.png}
+	\caption{Configuration of Cys Info Blocks memory addresses.}
+	\label{Fig:cysInfoBlock_container}
+\end{figure}
+
+\item Per each Cys Info Block select the Id (CysInfoBlockA or CysInfoBlockB) and provide the corresponding memory address (4 Bytes in hexadecimal notation) as shown in Figures \ref{Fig:APSRKP_cysInfoBlocks_configId} and \ref{Fig:APSRKP_cysInfoBlocks_configAddrs}. \\
+Please note that only two CysInfoBlocks can be configured. \\
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.65]{images/APSRKP_cysInfoBlocks_configId.png}
+	\caption{Cys Info Blocks Configuration - Block Id.}
+	\label{Fig:APSRKP_cysInfoBlocks_configId}
+\end{figure}
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.65]{images/APSRKP_cysInfoBlocks_configAddrs.png}
+	\caption{Cys Info Blocks Configuration - Memory address.}
+	\label{Fig:APSRKP_cysInfoBlocks_configAddrs}
+\end{figure}
+\newpage
+\item Add a SscNvMSecFeaturesReferences container for configuring the reference to the appropriate NVM block configuration in BSW layer.
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.65]{images/APSRKP_SscNvMSecFeaturesReferences.png}
+	\caption{NVM Reference Configuration - NVM blocks share with Bootloader.}
+	\label{Fig:APSRKP_SscNvMSecFeaturesReferences}
+\end{figure}
+
+For instance, RID 0x0613 should have a reference to the NVM block that will be accessible by the Bootloader in memory. The configuration must be ensured as below:
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.65]{images/APSRKP_SscNvMSecFeaturesReferences_RPuK_Config.png}
+	\caption{NVM Reference Configuration - Sample for block configuration.}
+	\label{Fig:APSRKP_SscNvMSecFeaturesReferences_RPuK_Config}
+\end{figure}
+
+\end{itemize}  
+
+\newpage
+
+\section{APSRKP Related DIDs}
+
+The following DIDs are implemented as conditional features and they become mandatory when APSRKP support is enabled.
+
+\subsection{DID 0xE0B1}
+\label{Subsection:DID0xE0B1}
+To enable the port interfaces needed for DID 0xE0B1, consider the following:
+\begin{itemize}
+\item \textit{SscGeneral/SscAPSRKP\_Support} is set to TRUE
+\item DcmDspDid for 0xE0B1 must be referenced with the configured parameter \textit{SscDiagReferences/Did\_E0B1\_Reference}
+\item Connect all the ports related to DID 0xE0B1 to Dcm
+\end{itemize}
+
+\subsection{DID 0xE0B2}
+\label{Subsection:DID0xE0B2}
+To enable the port interfaces needed for DID 0xE0B2, consider the following:
+\begin{itemize}
+\item \textit{SscGeneral/SscAPSRKP\_Support} is set to TRUE
+\item DcmDspDid for 0xE0B2 must be referenced with the configured parameter \textit{SscDiagReferences/Did\_E0B2\_Reference}
+\item Connect all the ports related to DID 0xE0B2 to Dcm
+\end{itemize}
+
+\subsection{DID 0xE0B3}
+\label{Subsection:DID0xE0B3}
+To enable the port interfaces needed for DID 0xE0B3 consider the following:
+\begin{itemize}
+\item \textit{SscGeneral/SscAPSRKP\_Support} is set to TRUE
+\item DcmDspDid for 0xE0B3 must be referenced with the configured parameter \textit{SscDiagReferences/Did\_E0B3\_Reference}
+\item Csm job needed to compute the hash must be referenced using the configured parameter \textit{SscConfigSet/SscCsmReferences/SscHashJobRef}
+\item Csm job needed to compute the MAC using the RAM\_KEY must be referenced using the configured parameter \textit{SscConfigSet/SscCsmReferences/SscMacGenerateRamKeyJobRef}
+\item Connect all the ports related to DID 0xE0B3 to Dcm
+\item Connect all the ports related to hash job, mac generation with RAM\_KEY, \newline KeyManagement (RAM\_KEY) and RbSheLoadPlainKey to Csm
+\end{itemize}
+
+\subsection{DID 0xE0B4}
+\label{Subsection:DID0xE0B4}
+To integrate DID 0xE0B4 consider the following:
+\begin{itemize}
+\item \textit{SscConfigSet/SscAPSRKP/SscE0B4\_RIDType} and \textit{SscConfigSet/SscAPSRKP/SscE0B4\_FSKARecords} shall be configured accordingly with the SDV-6001 specifications
+\item DcmDspDid for 0xE0B4 must be referenced with the configured parameter \textit{SscDiagReferences/Did\_E0B4\_Reference}
+\item Connect all the ports related to DID 0xE0B4 to Dcm
+\end{itemize}
+
+The DID 0xE0B4 is mandatory and shall be supported by all ECU. If the container SscConfigSet/SscAPSRKP is not configured, then the APS Regional Key Provisioning Supported will be 0x0.
+Otherwise, the SscE0B4\_RIDType and SscE0B4\_FSKARecords parameters in the SscConfigSet/SscAPSRKP container shall be configured.
+
+\subsection{DID 0xE0C6}
+\label{Subsection:DID0xE0C6}
+DID 0xE0C6 exposes the Secure Boot Status from the Hardware Security Module (HSM) via UDS diagnostics. This DID is conditional and becomes available when secure boot support is enabled.
+
+To enable the port interfaces needed for DID 0xE0C6, consider the following:
+\begin{itemize}
+\item \textit{SscGeneral/SscSecureBoot\_Support} is set to TRUE
+\item DcmDspDid for 0xE0C6 must be referenced with the configured parameter \textit{SscDiagReferences/ Did\_E0C6\_Reference}
+\item Connect all the ports related to DID 0xE0C6 to Dcm
+\item Connect the R-Port \textit{RP\_GetHWIO\_e\_SP\_SecureBootStatus} to the GHSM module providing the \\\textit{GhsmCdd\_IF\_SecureBoot} interface
+\end{itemize}
+
+\textbf{Important:} The DID 0xE0C6 uses two runnables:
+\begin{itemize}
+\item RE\_DID\_0xE0C6\_SecureBootStatus\_CheckRead
+\item RE\_DID\_0xE0C6\_SecureBootStatus\_ReadData
+\end{itemize} 
+CheckRead runnable queries the HSM to validate that the secure boot status is available. Since the HSM data is retrieved upon successful validation in CheckRead, ReadData does not repeat RTE call but assigns the already retrieved data. For this reason, RE\_DID\_0xE0C6\_SecureBootStatus\_ReadData \textbf{must be called after} RE\_DID\_0xE0C6\_SecureBootStatus\_CheckRead  operation is successful.
+If called without a successful CheckRead operation first, ReadData will return E\_NOT\_OK (DCM sends default NRC 0x22).
+
+
+\section{APSRKP Related DTCs}
+\label{Subsection:APSRKPDTC}
+The following DTCs are conditional features, they are supported only if the APSRKP support is enabled (SscGeneral/SscAPSRKP\_Support set to TRUE).
+\subsection{DTC U198C\_54 and U198C\_8A}
+\label{Subsection:DTCU198x}
+These 2 DTCs check if some conditions related to the APSRKP feature are satisfied:
+\begin{itemize}
+	\item DTC U198C\_54 is set if (APSRKPC = False and MEC =0) or (KP Keys Provisioned = False)
+	\item DTC U198C\_8A is set if Vehicle APSRKP Region is not equal to ECU APSRKP Region
+\end{itemize}
+To enable the DTCs, the user must:
+\begin{itemize}
+	\item schedule the runnable Runnable\_Ssc\_DTC\_U198x() in charge of the Test Frequency
+	\item map the appropriate ports between SUM\_SSC and SUM\_SSFM-ERRH through the interfaces\\ SSC\_ERRH\_DTC\_198C\_54\_Status and SSC\_ERRH\_DTC\_198C\_8A\_Status to guarantee the test pass/fail notification to SUM\_SSFM-ERRH
+	\item configure the Vehicle Region message parameters as detailed in section \ref{sec:servicebasedvehicleregion}
+\end{itemize}
+
+\subsubsection{Vehicle Region Configuration}
+\label{sec:servicebasedvehicleregion}
+SUM\_SSC supports reading the Vehicle Region through different communication types: signal-based (traditional COM signals) or service-based (SOME/IP with transformer support). The configuration depends on the communication architecture defined in the system.
+
+\textbf{Communication Types:}
+\begin{itemize}
+	\item \textbf{Signal-Based Communication:} The Vehicle Region is received as a traditional COM signal or signal group. The \texttt{Ssc\_VehicleRegion\_SignalRef} must reference a valid ComSignal or ComGroupSignal.
+	\item \textbf{Service-Based Communication:} The Vehicle Region is received through SOME/IP service interface with E2E transformer support. Additional configuration is required for data type mappings and implementation data type references.
+\end{itemize}
+
+\textbf{Configuration Dependencies:}
+When configuring Vehicle Region operations, ensure that:
+\begin{itemize}
+	\item The \texttt{Ssc\_VehicleRegion\_SignalRef} references a valid ComSignal or ComGroupSignal.
+	\item For \textbf{service-based communication}, additionally configure:
+	\begin{itemize}
+		\item \texttt{Ssc\_ServiceBased\_VehicleRegion\_DataTypeMappingSet}: Foreign reference to the DATA-TYPE-MAPPING-SET in the system extract used for service-based operations
+		\item \texttt{Ssc\_ServiceBased\_VehicleRegion\_Ref}: Foreign reference to the configured Vehicle Region IMPLEMENTATION-DATA-TYPE-ELEMENT from the system extract
+	\end{itemize}
+	\item The referenced implementation data type element is properly defined in the system architecture
+	\item The data type mappings are consistent with the system's Vehicle Region service implementation
+	\item The RTE port \texttt{RP\_Com\_Ssc\_VehicleRegion\_VehicleRegion\_RxSignal} is properly connected to enable signal reading with transformer support (when applicable)
+\end{itemize}
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.5]{images/APSRKP_SscVehicleRegionMessage.png}
+	\caption{SscConfigSet/SscVehicleRegionMessage subcontainer}
+\end{figure}
+
+\textbf{Note:} The Vehicle Region is read using service-based communication through RTE ports. The implementation reads the Vehicle Region signal from the RTE port using the configured IMPLEMENTATION-DATA-TYPE-ELEMENT and applies the data type mapping transformation defined in the DATA-TYPE-MAPPING-SET. The transformer extracts the \texttt{VeCSMR\_y\_VehicleRegionCode} field from the received signal structure
+
+\textbf{Signal Configuration Summary} 
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|l|l|}
+\hline
+\textbf{Signal} & \textbf{Mode} & \textbf{Category} & \textbf{Type} \\ \hline
+\multirow{3}{*}{Vehicle Region} & Service-Based & ComSignal & UINT8\_N \\ \cline{2-4} 
+ & Signal-Based & ComSignal/ComGroupSignal & UINT8 \\ \hline
+\end{tabular}
+\caption{Valid Signal Configurations}
+\label{tab:signalconfigs}
+\end{table}
+
+\textbf{Key Rules:}
+\begin{itemize}
+	\item Service-based \textbf{requires} ComSignal with UINT8\_N (ComGroupSignal not allowed)
+	\item Signal-based allows ComSignal or ComGroupSignal with fixed-size types
+\end{itemize}
+
+\section{APSRKP Related RIDs}
+
+The following RIDs are mandatory features when APSRKP support is enabled.
+
+\subsection{RID 0x0613 - Root Public Key Update}
+\label{Subsection:RID0613}
+To enable the port interfaces needed for RID 0x0613 consider the following:
+\begin{itemize}
+\item \textit{SscGeneral/SscAPSRKP\_Support} is set to TRUE.
+\item DcmDspRoutines for 0x0613 must be referenced with the configured parameter \textit{SscDiagReferences/SscRID0613InfosRef}
+\item NVM block configuration for 0x0613 must be referenced with the configured parameter \textit{SscConfigSet/SscAPSRKP/SscNvMSecFeaturesReferences/SscNvMRootUpdateRecordBlockRef }
+\item Csm job needed to compute the hash must be referenced using the configured parameter \textit{SscConfigSet/SscCsmReferences/SscMacGenerateUnlockKeyJobRef}
+\item Csm job needed to compute the MAC using the RAM\_KEY must be referenced using the configured parameter \textit{SscConfigSet/SscCsmReferences/SscMacGenerateRamKeyJobRef}
+\item Csm job needed to verify the MAC using the RAM\_KEY must be referenced using the configured parameter \textit{SscConfigSet/SscCsmReferences/SscMacVerifyRamKeyJobRef}
+\item Connect all the ports related to RID 0x0613 to Dcm and NvM.
+\item Connect all the ports related to verify job, mac generation with RAM\_KEY, \newline KeyManagement (RAM\_KEY) and RbSheLoadPlainKey to Csm.
+\end{itemize}

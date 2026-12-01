@@ -1,0 +1,14 @@
+@startuml
+start
+if(ISPKSP) then (0x00 or 0x01)
+ if(ISPKSP) then (0x00)
+  :Cal_MacGenerate(UNLOCK_ECU_KEY, KeyLength, InputData, DataLength, Derived_key, DerivedKeyLength);
+ else (0x01)
+  :CSM_MacGenerate(KEY_1, KeyLength, InputData, DataLength, Derived_key, DerivedKeyLength);
+ endif
+ :return E_OK;
+else
+ :return E_NOT_OK;
+endif
+stop
+@enduml

@@ -1,0 +1,8 @@
+5;6
+\textbf{Name};\textbf{Description/Comment}
+SscMessageType;Message type for Authenticated Messages from a transmitter.
+SscAuthenticationId;This parameter defines the Authentication ID for messages in non-SOME/IP traffic. In the case of SOME/IP traffic, the Authentication ID is a padded Key Serial Number (KSN). The AuthenticationId is encoded in Big Endian byte order so that each SecOC module interprets the data in the same way.\\This parameter can assume a value in the range [0 - 30064771071]. If this parameter has a value in the range [25769803776 - 30064771071] represent a SOME-IP message.
+SscMsgMacStatusInit;"To allow disabling message authentication, this parameter must be equal to 0x35; otherwise it can be equal to any other value."
+SscSecurityFlags;For Protected Message Only: Security Flags (F_ID) for the Key Slot Number as specified in the MACT.
+SscSecOCRxAcceptanceWindow;Defines the appropriate value of the Acceptance Window (AW) in the Freshness value of messages. It aims to handle out of order PDUs during the reception of service-based traffic (discoverable SOME/IP PDUs and Service Discovery traffic) that uses the key serial number (KSN). ONLY one parameter per KSN. If AW is not configured this would indicate that the Acceptance window is not used for corresponding message.
+SscSecOCRef;Reference to the associated SecOCRxPduProcessing or SecOCTxPduProcessing according to the MessageType. Parameter to be configured ONLY for non-Service Protocol traffic.

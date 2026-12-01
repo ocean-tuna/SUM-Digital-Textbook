@@ -1,0 +1,91 @@
+\chapter{SecOC Configuration Hints}
+\label{Section:SecOCHints}
+SSC assumes it will be operating in a system including AR 20-11 and implements a C/S interface for supporting the Freshness Management service and a S/R interface for obtaining the Verification Status from SecOC.
+
+
+SSC implements the following operations:
+
+\begin{itemize}
+  \item For FreshnessManagement Service:
+    \begin{itemize}
+      \item GetRxFreshness
+      \item GetTxFreshness 
+      \item SPduTxConfirmation
+    \end{itemize}
+  \item For VerificationStatus Service:
+    \begin{itemize}
+      \item VerificationStatus
+    \end{itemize}
+\end{itemize}
+\noindent
+
+Connect the SSC ports RP\_SecOC\_SSC\_VerificationStatusService and \\ PP\_SSC\_SecOC\_FreshnessManagement to the related SecOC port for handling the VerificationStatus and FreshnessManagement services.
+
+The SSC configuration described above in this section assumes the user has properly configured each of these services at the SecOC side. In the following, an overall of the related SecOC configuration is described.
+
+\section{Expected SecOC Configuration}
+\label{Subsection:ExpectedSecOCConfiguration}
+\begin{itemize}
+  \item FreshnessManagement Service:
+    \begin{itemize}
+      \item In SecOCGeneral:
+        \begin{itemize}
+          \item SecOCQueryFreshnessValue set to RTE, to generate the C/S interface.        
+        \end{itemize}
+      \item In each SecOCRxPduProcessing configured:
+        \begin{itemize}
+          \item SecOCUseAuthDataFreshness set to FALSE, SSC will receive only the counter received in the payload, not other auth data.        
+        \end{itemize}
+      \item In each SecOCTxPduProcessing configured:
+        \begin{itemize}
+          \item SecOCProvideTxTruncatedFreshnessValue set to:
+           \begin{itemize}
+            \item FALSE. Expected configuration if the \textbf{full 64-bits} freshness value is contained in the message payload. SecOC calls the service operation \\ FreshnessManagement\_GetTxFreshness to request the freshness value to SSC.
+            \item TRUE. Expected configuration if the \textbf{truncated} freshness value is contained in the message payload. SecOC calls the service operation \\ FreshnessManagement\_GetTxFreshnessTruncData to request the \\ truncated freshness value to SSC. This parameter SHALL be set equal to TRUE if and only 
+            if the secured message associated has a truncated Freshness Value.
+           \end{itemize}
+        \end{itemize}
+        \begin{itemize}
+          \item SecOCUseTxConfirmation set to TRUE, SecOC calls the service operation FreshnessManagement\_SecOC\_SPduTxConfirmation notifing SSC that the PDU has been initiated for \\ transmission.
+        \end{itemize}
+		\begin{itemize}
+          \item SecOCFreshnessValueLenght SHALL be always set equal to 64 bit. 
+        \end{itemize}
+		\begin{itemize}
+          \item SecOCFreshnessValueTruncatedLenght SHALL be always set equal to Number of Freshness Counter least significant bits included in the authenticated message payload as specified in the
+				MACT. Please, pay attention to the fact that this value SHALL be set equal to the value of the parameter SUM\_SSC/SscConfigSet/SscMessage/SscFreshnessCounter- TxLength.
+        \end{itemize}  		
+    \end{itemize}
+    
+  \item VerificationStatus Service:
+    \begin{itemize}
+    \item In SecOCGeneral:
+      \begin{itemize}
+        \item SecOCPropagateOnlyFinalVerificationStatus set to FALSE, to propagate the status of each verification attempt.
+        \item SecOCRbRteVerificationStatusServiceInterfaceMode set to S/R, to propagate the verification status notification through the S/R port interface.
+      \end{itemize}
+    \item In each SecOCRxPduProcessing configured:
+      \begin{itemize}
+        \item SecOCVerificationStatusPropagationMode set to BOTH, to propagate positive and negative verification status notifications through the S/R port interface.
+      \end{itemize}
+   \end{itemize}
+
+   \item Override Status Verification:
+     \begin{itemize}
+      \item In SecOCGeneral:
+      \begin{itemize}
+        \item SecOCEnableForcedPassOverride set to TRUE, to allow SecOC supports override status SECOC\_OVERRIDE\_SKIP\_UNTIL\_NOTICE option.
+        \item SecOCOverrideStatusWithDataId set to FLASE, to allow SecOC\_VerifyStatusOverride API accepts SecOCFreshnessValueId as parameter.
+      \end{itemize}
+    \end{itemize}
+
+    \item Send Default Authentication Information:
+    \begin{itemize}
+     \item In SecOCGeneral:
+     \begin{itemize}
+        \item SecOCDefaultAuthenticationInformationPattern shall be configured to allow SecOC generate the SecOC\_ SendDefaultAuthenticationInformation API to enable or disable sending SecOCDefaultAuthenticationInformationPattern for the given FreshnessValueID.The user, to use this functionality, needs to connect the P-Port of the SecOC (C/S port interface SecOCSendDefaultAuthenticationInformation) with the SSC R-Port RP\_SSC\_SecOC\_ SendDefaultAuthenticationInformation.In the startup phase, the SSC module will use this API to ask the SecOC to set the default pattern to TRUE for all 64-bit authoritative counters (note that the default pattern is called at startup for any message that does not have truncated freshness). In the runtime phase, when Ssc\_GetTxFreshness returns E\_NOT\_OK, the SecOC will use the default pattern for that transmission.
+        \item SecOCDefaultAuthenticationInformationPattern is not configured, the SecOC\_ SendDefaultAuthenticationInformation API will not be generated.
+   \end{itemize}
+  \end{itemize}
+    
+\end{itemize}

@@ -1,0 +1,82 @@
+\chapter{Introduction and Goals}
+
+\section{Introduction}
+
+This document is intended to establish the software architecture design for the GM specified Standard Utility Module (SUM), Security Service Coordinator (SSC). 
+The scope of this document is to capture the implementation based on the requirements as defined in \textbf{[R1]}. 
+For a better process and higher quality design, this can be seen as an extension to the before-mentioned document.
+
+\subsection{System Purpose}
+
+This document defines a set of standard software compositions which are referred to as GM Standardized Utility Modules (SUM). 
+Use of the SUM modules allows for standardized specification of behavior requirements and expectations with respect to the interface to the software infrastructure (BSW Services). 
+This allows functional software to be completely abstracted from the software infrastructure. SUM will be used to communicate a set of standardized implementations of the interactions between SW-C and BSW.
+
+The SUM\_SSC is a configurable software composition located in the Application Layer of the standardized architecture of AUTOSAR. 
+
+At high level, SUM\_SSC is responsible for the following functionalities:
+\begin{itemize}
+\item	Handling of both RX and TX for Authenticated messages
+\begin{itemize}
+\item	Signal Aggregation
+\item	MAC Generation or Verification
+\end{itemize}
+\item	Transmission of Non-Authenticated Messages having an ARC, PV, CS and/or CRC:
+\begin{itemize}
+\item	Aggregation of the data signals that compose the Message
+\item	Triggering of the generation of the Alive Rolling Count(ARC), Protection Value(PV), CheckSum(CS) and/or CRC.
+\end{itemize}
+\item	Reception of Non-Authenticated Messages having an ARC, PV, CS and/or CRC:
+\begin{itemize}
+\item	Passing of the ARC, PV, CS and/or CRC for checking and status notification
+\item	Messaging to the appropriate functional SW-C(s)
+\end{itemize}
+\item	ECU Unlock Functionality
+\item	Security Peripheral Key Provisioning Support
+\item	Secure Incoming Message Error Monitoring
+\item	Diagnostic tasks for both Transmitters and Receivers:
+\begin{itemize}
+\item	Report error events to Dem
+\end{itemize}
+\end{itemize}
+
+
+\subsection{Document Purpose}
+
+This document introduces the key ideas of the architecture of SUM\_SSC. Its intended audience comprises System Architects, Product Architects, Developers and Testers who need a rough understanding on the concepts of the product.
+
+The document describes the product and its functionality on the component level, the interaction and communication between those components and the integration of ETAS wide shared components.
+
+This architecture document intends to specify the architecture of the module including all required artefacts needed to deploy the module into an ECU project. The document explains the component design in detail.
+
+
+\section{Goals of the Architecture}
+
+\subsection{Goals}
+
+The main goals of the architecture are:
+\begin{enumerate}
+\item	\textbf{Configurability}: The module has to be designed with the highest possible level of configurability, in order to be easy to adapt it in the future to changes on the standard or even in some project requirements.
+\item	\textbf{Maintainability}: The architecture of the component shall be clearly defined and easy to understand, in order to guarantee the maximum possible level of maintainability. 
+\item	\textbf{Performance}: The component shall be designed in order to maximize run-time execution speed as well as memory consumption.
+\item	\textbf{Correctness of Implementation}: The Detailed Design must to be aligned to the SUM Specification \textbf{[R1]}.
+\end{enumerate}
+
+\section{Stakeholders}
+
+Important stakeholders for this architecture are
+\begin{itemize}
+\item	GM
+\item	SUM users and integrators
+\item	System engineers
+\item	System and Software testers
+\end{itemize}
+
+
+\section{Definitions, Acronyms and Abbreviations}
+
+\input{generated/tables/definitions.tex}
+
+\section{Referenced Documents}
+
+\input{generated/tables/references.tex}

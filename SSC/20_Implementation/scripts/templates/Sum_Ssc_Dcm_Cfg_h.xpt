@@ -1,0 +1,156 @@
+«IMPORT bsw»
+«IMPORT bsw::SscModule»
+«EXTENSION bsw::Sum_Ssc»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION templates::mathlib»
+
+«DEFINE SscDcmCfgH FOR Autosar»
+«FILE "Sum_Ssc_Dcm_Cfg.h"»
+/*
+ ******************************************************************************
+ * BEGIN: Banner
+ *-----------------------------------------------------------------------------
+ *                                 ETAS GmbH
+ *                      D-70469 Stuttgart, Borsigstr. 24
+ *-----------------------------------------------------------------------------
+ *
+ * COPYRIGHT RESERVED, 2020 ETAS GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as
+ * the communication of its contents to others without explicit authorization
+ * is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or
+ * design.
+ *-----------------------------------------------------------------------------
+ *    Administrative Information (automatically filled in)
+ *-----------------------------------------------------------------------------
+ * Project     : GM SUM
+ * Component   : SUM_SSC
+ * Date        : May 18, 2026
+ * Revision    : 8.0.1_Pr36
+ * Description : Module configuration header file for pre-compile configuration
+ *-----------------------------------------------------------------------------
+ * END: Banner
+ ******************************************************************************
+ */
+
+#ifndef Sum_Ssc_Dcm_Cfg_H
+#define Sum_Ssc_Dcm_Cfg_H
+
+#include "Std_Types.h"
+#include "Rte_Type.h"
+#include "Dcm_Cfg_DslDsd.h"
+«IF ssc.sscGeneral.sscRID04DBEncryptedDIDRead_Support == true -»
+#include "Dcm_Types.h"
+
+#define Ssc_MAX_NUMBER_OF_SUPPORTED_DID_FOR_RID_04DB («ssc.sscGeneral.sscRID04DB_MaxNumberOfDIDSupported-»u)
+
+#define Ssc_MAX_DATA_SIGNAL_LEN «ssc.sscGeneral.getSupportedDids().dcmDspDidSignal.dcmDspDidDataRef.dcmDspDataByteSize.sortBy(e|e).last()»u
+
+/**
+ * @brief Configuration for RIDs 0x04DB at SSC scope
+ */
+#define Ssc_DID_CONFIGURED_IN_DCM_SIZE ((uint16)«ssc.sscGeneral.getSupportedDids().size-»u)
+
+typedef enum EndianessType {
+	LITTLE = 0x00,
+	BIG
+}Endianess;
+
+/* definition of function pointer for asynchronous C/S DataServices_ReadData operation */
+typedef Std_ReturnType (*ReadDIDData_fp)(Dcm_OpStatusType, uint8 * const);
+/* definition of function pointer for synchronous C/S DataServices_ReadData operation */
+typedef Std_ReturnType (*ReadSyncDIDData_fp)(uint8 * const);
+/* definition of function pointer for synchronous user-defined ReadData operation */
+typedef Std_ReturnType (*ReadStaticDIDData_fp)(uint8 * const);
+/* definition of function pointer for asynchronous C/S DataServices_ConditionCheckRead operation */
+typedef Std_ReturnType (*ConditionCheckReadDID_fp)(Dcm_OpStatusType, Dcm_NegativeResponseCodeType * const);
+/* definition of function pointer for synchronous C/S DataServices_ConditionCheckRead operation */
+typedef Std_ReturnType (*ConditionCheckReadSyncDID_fp)(Dcm_NegativeResponseCodeType * const);
+/* definition of function pointer for synchronous user-defined ConditionCheckRead operation */
+typedef Std_ReturnType (*ConditionCheckReadStaticDID_fp)(Dcm_NegativeResponseCodeType * const);
+/* definition of function pointer for asynchronous C/S DataServices_ReadDataLength operation */
+typedef Std_ReturnType (*ReadDIDDataLength_fp)(Dcm_OpStatusType, uint16 * const);
+/* definition of function pointer for synchronous C/S DataServices_ReadDataLength operation */
+typedef Std_ReturnType (*ReadSyncDIDDataLength_fp)(uint16 * const);
+/* definition of function pointer for synchronous user-defined ReadDataLength operation */
+typedef Std_ReturnType (*ReadStaticDIDDataLength_fp)(uint16 * const);
+
+typedef enum DIDDataReadModeType {
+	READ_FROM_RTE,
+	READ_STATIC
+} DIDDataReadMode;
+/**
+ * @brief Container for all necessary information to know how to read a did value
+ */
+typedef struct DcmDidDataType {
+	/*! data position */
+	uint16 dataPosition;
+	/*! length of data */
+	uint16 dataLen;
+	/* data read mode (RTE or Static) */
+	DIDDataReadMode dataReadMode;
+	/* Union for pointers to ReadData function */
+	union {
+		/*! pointer to asynchronous C/S DataServices_ReadData function */
+		ReadDIDData_fp RTEFunction;
+		/*! pointer to synchronous C/S DataServices_ReadData function */
+		ReadSyncDIDData_fp RTESyncFunction;
+		/*! pointer to synchronous user-defined ReadData function */
+		ReadStaticDIDData_fp StaticFunction;
+	} dataRead;
+	/* Union for pointers to ConditionCheckRead function */
+	union {
+		/*! pointer to asynchronous C/S DataServices_ConditionCheckRead function */
+		ConditionCheckReadDID_fp RTEFunction;
+		/*! pointer to synchronous C/S DataServices_ConditionCheckRead function */
+		ConditionCheckReadSyncDID_fp RTESyncFunction;
+		/*! pointer to synchronous user-defined ConditionCheckRead function */
+		ConditionCheckReadStaticDID_fp StaticFunction;
+	} conditionCheckRead;
+	/* Union for pointers to ReadDataLength function */
+	union {
+		/*! pointer to asynchronous C/S DataServices_ReadDataLength function */
+		ReadDIDDataLength_fp RTEFunction;
+		/*! pointer to synchronous C/S DataServices_ReadDataLength function */
+		ReadSyncDIDDataLength_fp RTESyncFunction;
+		/*! pointer to synchronous user-defined ReadDataLength function */
+		ReadStaticDIDDataLength_fp StaticFunction;
+	} dataLengthRead;
+
+}DcmDidData;
+
+/**
+ * @brief Container for linking did identifier to
+ *		  did signals info for reading its value
+ */
+typedef struct DcmDidDataConfiguredType {
+	uint16 id;
+	uint16 sigDataNum;
+	DcmDidData *list;
+}DcmDidDataConfigured;
+
+extern const DcmDidDataConfigured Ssc_DID_Configured[];
+«ENDIF»
+
+#define Ssc_RID_04DB_Support «IF ssc.sscGeneral.sscRID04DBEncryptedDIDRead_Support == true -»STD_ON«ELSE»STD_OFF
+«ENDIF»
+
+«IF (ssc.sscGeneral.sscRID04DBEncryptedDIDRead_Support == true) -»
+/* Extern DID read static functions */
+«FOREACH ssc.sscGeneral.getSupportedDids() AS did-»
+«LET did.getSupportedDidSignals().sortBy(e|e.dcmDspDidByteOffset) AS sortedSigList-»
+«FOREACH sortedSigList AS sig-»
+«IF isDIDReadStatic(sig.dcmDspDidDataRef)-»
+extern Std_ReturnType «sig.dcmDspDidDataRef.dcmDspDataReadFnc»(uint8 * data);
+«IF isDIDLengthDynamic(sig.dcmDspDidDataRef)-»
+extern Std_ReturnType «sig.dcmDspDidDataRef.dcmDspDataReadDataLengthFnc»(uint16 * data);
+«ENDIF-»
+«ENDIF-»
+«ENDFOREACH-»
+«ENDLET-»
+«ENDFOREACH-»
+«ENDIF»
+
+#endif /* Sum_Ssc_Dcm_Cfg_H */
+«ENDFILE»
+«ENDDEFINE»

@@ -1,0 +1,158 @@
+\chapter{Execution Model}
+The SSC has numerous runnables to support both message authentication and ECU unlock and key provisioning capabilities. They are described in this section.
+
+\section{Initialization}
+The user shall configure the system such that the SUM\_SSC initialization function \textbf{Ssc\_Main\_Init()} is called by a BswM action list during startup after Rte\_Start and before any other SUM\_SSC API is invoked. The header file that shall be included by the BswM is SUM\_Ssc.h.
+As an alternative to the creation of a BswM action list for calling Ssc\_Main\_Init() as specified by GM, SUM\_SSC allows to encapsulate the initialization function into a periodic runnable, i.e. \textbf{Runnable\_Ssc\_Init}, by setting the configuration parameter \textit{SscGenerateInitRunnable} to True along with configuring \textit{SscInitFuncPeriodicity}. This runnable has been defined periodic because some RTEs do not yet support the INIT\_EVENT specified in AUTOSAR 4.1.1. As such, the user should ensure this runnable is only called once immediately after Rte\_Start and before any other SUM\_SSC API is invoked
+
+\section{Runnables}
+\label{Section:EMRunnables}
+This section describes the key runnables in the SSC and their inter-relationship so that the user can understand how to optimally assign them to OS stacks during the RTE configuration step.
+
+\subsection{Runnable\_Ssc\_Main}
+The main runnable executes every \textit{SscMainFunctionPeriodicity} ms (default is 10) and is responsible for managing the state of the SSC module.
+
+\subsection{Runnable\_DIAG\_SSC\_InitialReflashFlag}
+For updating the intial reflash flag in the case of TRUE, The SUM\_SSC receive the value from SUM\_DIAG through DIAG\_SSC\_InitialReflashFlag interface and send it to NvM through the interface.
+In case of the FALSE the SUM\_SSC receives the value from the BSW.
+
+\subsection{Diagnostic Runnable}
+\label{Subsection:DiagnosticRunnable}
+To support the various Key Provisioning and ECU Unlock requirements, the SSC implements the related “server” runnables to respond to the diagnostics requests. These are listed here:
+
+\begin{itemize}
+	\item SecurityAccess\_InitiateExtendedReflash\_21E
+	\item Ssc\_KP\_PeripheralGeneralKey\_Start\_200
+	\item Ssc\_KP\_PeripheralAllKeys\_Start\_272
+	\item Ssc\_KP\_PeripheralMultipleKey\_Start\_3D9
+	\item Ssc\_KP\_ECUKeyPRovisionData\_Start\_204
+	\item Ssc\_KP\_SecuredECUKeyPRovisionData\_Start\_205
+	\item SecurityAccess\_01\_GetSeed
+	\item SecurityAccess\_01\_CompareKey
+	\item SecurityAccess\_03\_GetSeed
+	\item SecurityAccess\_03\_CompareKey
+	\item SecurityAccess\_09\_GetSeed
+	\item SecurityAccess\_09\_CompareKey
+	\item SecurityAccess\_0B\_GetSeed
+	\item SecurityAccess\_0B\_CompareKey
+	\item SecurityAccess\_0D\_GetSeed
+	\item SecurityAccess\_0D\_CompareKey
+	\item SecurityAccess\_11\_GetSeed
+	\item SecurityAccess\_11\_CompareKey
+	\item SecurityAccess\_13\_GetSeed
+	\item SecurityAccess\_13\_CompareKey
+	\item SecurityAccess\_15\_GetSeed
+	\item SecurityAccess\_15\_CompareKey
+	\item KP\_Read\_F084\_Data
+	\item KP\_ConditionChk\_F084\_Data
+	\item KP\_ReadDataLength\_F084\_Data
+	\item SecurityAccess\_05\_CompareKey
+	\item SecurityAccess\_05\_GetSeed
+	\item Read\_F080\_Data
+	\item Read\_F080\_Data\_CheckRead
+	\item Write\_F080\_Data
+	\item Read\_F081\_Data
+	\item Read\_F081\_Data\_CheckRead
+	\item KP\_ReadDataLength\_F081\_Data
+	\item ReadMemorySecurityVerification
+	\item Ssc\_EcuUnlock\_StartSBATValidationV1
+	\item Ssc\_EcuUnlock\_StartSBATValidationV2
+	\item Runnable\_Ssc\_ECU\_Key\_Configuration\_Data\_ReadDataLength\_
+	\newline KeySlotProvisionStateFlags\_21to50\_6\_0
+	\item Runnable\_SSC\_ECUIDExtension\_CheckRead
+	\item Runnable\_SSC\_ECUIDExtension\_ReadData
+	\item Runnable\_SSC\_KeyProvisioningUniqueIdentifier\_CheckRead
+	\item Runnable\_SSC\_KeyProvisioningUniqueIdentifier\_ReadData
+	\item RE\_SSC\_DID\_0xE0B3\_CheckRead
+	\item RE\_SSC\_DID\_0xE0B3\_RootPublicKeyHash\_ReadData
+	\item RE\_SSC\_DID\_0xE0B3\_MessageAuthenticationCode\_ReadData
+	\item RE\_DID\_0xE0B4\_ASPRegionalKeyProvisioningStatus\_CheckRead\_
+	\newline DcmDspDidSignal\_APSRegionalKeyProvisioningSupported
+	\item RE\_DID\_0xE0B4\_ASPRegionalKeyProvisioningStatus\_CheckRead\_
+	\newline DcmDspDidSignal\_APSRegionalKeyProvisioningComplete
+	\item RE\_DID\_0xE0B4\_ASPRegionalKeyProvisioningStatus\_CheckRead\_
+	\newline DcmDspDidSignal\_APSRKPRegion
+	\item RE\_DID\_0xE0B4\_ASPRegionalKeyProvisioningStatus\_ReadData\_
+	\newline DcmDspDidSignal\_APSRegionalKeyProvisioningSupported
+	\item RE\_DID\_0xE0B4\_ASPRegionalKeyProvisioningStatus\_ReadData\_
+	\newline DcmDspDidSignal\_APSRegionalKeyProvisioningComplete
+	\item RE\_DID\_0xE0B4\_ASPRegionalKeyProvisioningStatus\_ReadData\_
+	\newline DcmDspDidSignal\_APSRKPRegion
+	\item RE\_Ssc\_ReadMemoryEnableCounter\_WriteData
+	\item RE\_Ssc\_ReadMemoryEnableCounter\_ReadData
+	\item RE\_Ss\_ReadMemoryEnableCounter\_ConditionCheckRead
+\end{itemize}
+
+\textbf{Note:} When the call for processing RID 0x3D9 is made, KSPS flags are kept updated in RAM and only stored in NVM when the last KeySlot is provisioned.
+No need to repeat the whole process if some of the keys are failing (example the last is failing) but just provision again the failed ones.
+
+\subsection{Task Mapping Requirements for RIDs 0x0200, 0x0272, and 0x03D9}
+\label{Subsection:ridTaskmapping}
+
+The Operation Invoked Entity (OIE) associated with these RIDs must be mapped to a task with a priority lower than \texttt{Dcm\_MainFunction}.
+This ensures that long-running SSC tasks do not block the DCM context or other high-priority processes.
+
+\textbf{Note:} These OIEs are known to have long execution times. Mapping them to equal or higher priority tasks than the DCM can cause communication timeouts and system responsiveness issues.
+
+\subsection{Port Connection Requirements for RIDs 0x0200, 0x0272, and 0x03D9}
+\label{Subsection:ridPortConnection}
+
+These RIDs notify other SWCs upon succsessful completion of single key provisioning. The port PP\_SSC\_KeyProvisioned must be connected in order to get notified.
+
+\section{IPDU Callouts}
+\label{Section:EmIPduCallouts}
+For efficient processing IPDU callouts are used instead of updating COM in some specific circumstances as described below.
+
+\subsection{Transmit of Counter Sync Message}
+To achieve requirement CYS-VMA3a102\_59, instead of updating the counter sync Com signal, the SSC uses the IPDU callout mechanism. The callout name will be automatically picked up during code generation from the Ipdu “ComIpduCallout” property.
+\\The Com informs the SSC about a correct queuing of the Counter Sync Message, in Big Endian encoding, calling the function called as the "ComIpduNotificationCallback" property within the Com configuration. This function is reponsible to update the Authoritative Counter value.
+\subsection{Receive Counter Sync Message}
+The counter sync message, in Big Endian encoding, is retrieved directly from an IPDU callout. The callout name will be automatically picked up during code generation from the counter sync message Ipdu “ComIpduCallout”.
+
+\subsection{Vehicle Message (APSRKPRegion)}
+To retrieve the APSRKPRegion sent by the Gateway in the Vehicle Message, the related IPDU callout is used. 
+For more information check the subsection \ref{Subsection:APSRKPDTC}.
+
+\section{Exclusive Area}
+\label{Subsection:ExclusiveAreas}
+The SSC defines six exclusive areas to maintain data consistency and proper resource usage. They are listed here along with some hints on configuration of these exclusive areas.
+The exclusive areas are:
+
+\begin{enumerate}
+	\item EA\_Ssc\_MacGen;
+	\item EA\_Ssc\_MacVer;
+	\item EA\_Ssc\_RxCounter;
+	\item EA\_Ssc\_TxCounter;
+	\item EA\_Ssc\_HashCalc
+	\item EA\_Ssc\_PCSM\_TimingCounter;
+\end{enumerate}
+\noindent
+The EA\_Ssc\_MacGen and EA\_Ssc\_MacVer areas are used to ensure serialization of multiple pending MAC Generate or MAC Verification requests, respectively. This is due to the streaming design of the Csm. These exclusive areas can be configured per the overall system to fit the design of the ECU. NOTE: It is recommended that for both EA\_Ssc\_MacGen and EA\_Ssc\_MacVer, the RTE is configured to use OS resources to achieve these exclusive areas. The reason for this is that MacGen/Verify can take a relatively long time to complete.
+\\
+\\
+The EA\_Ssc\_RxCounter and EA\_Ssc\_TxCounter are used to ensure that the 64 bit authoritative and active counters can be accessed from various runnables, include COM Ipdus. NOTE: It is recommended that for both of these exclusive areas, blocking OS interrupts is the method choosen. The reason is that these exclusive areas are only trying to create very short critical sections, and using OS Resources for this would be too high an overhead.
+\\
+For reference, the desired exclusive area configuration is shown below (using ISOLAR-A):
+
+\begin{figure}[h!]
+	\centering
+	\caption{Sample Configuration of SSC exclusive areas}\label{fig:sampleConfOfSSC}
+	\includegraphics[scale=0.7]{images/exclusiveArea.png}
+\end{figure}
+
+\section{Encrypted Session Key Storage/Retrieval}
+Per GM requirements, the Encrypted Session Key must be stored in Secure NVM.
+\\
+\\The SSC will handle this through the NvM service. SSC implements a flag \\ (SSC\_NVMIsEncryptedSessionKeyWritten) in order to detect when the Encrypted Session Key has been stored in NvM, information needed during the Extended Unlock process.
+\\
+\\During the NvM configuration of Encrypted Session Key and flag, proper lengths configuration shall be ensure according to the security peripheral configuration (Security Peripheral present or not). An example of NVM configuration for a system with security peripheral is shown as following:
+\begin{figure}[htp]
+	\centering
+	\includegraphics[width=0.85\textwidth]{images/NvM_EncryptedSessionKey}
+	\caption{NvM Encrypted Session Key configuration}
+	\label{fig:NvM_EncryptedSessionKey}
+	\centering
+	\includegraphics[width=0.85\textwidth]{images/NvM_EncryptedSessionKey_Flag}
+	\caption{NvM Encrypted Session Key Flag configuration}
+	\label{fig:NvM_EncryptedSessionKey_Flag}
+\end{figure}

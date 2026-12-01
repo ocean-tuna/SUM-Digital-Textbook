@@ -1,0 +1,133 @@
+\chapter{Csm Configuration Hints}
+\label{Section:CsmHints}
+SSC assumes it will be operating in a system including AR Csm R20-11 or later, and implements a C/S interface for each service provided by Csm.
+
+\textbf{Important: SSC operates in SYNCHRONOUS mode only. All CSM jobs must be configured with CsmProcessingMode set to CRYPTO\_PROCESSING\_SYNC. Asynchronous CSM operation is not supported.}
+
+The following CSM services are supported:
+
+\begin{itemize}
+	\item RandomGenerate
+	\item MacGenerate
+	\item MacVerify
+	\item Encrypt
+	\item Decrypt
+	\item KeyManagement
+	\item Hash
+\end{itemize}
+\noindent
+AR Csm v4.3 introduces the concept of Job that is an instance of a cryptographic Primitive with reference to a Key element if required.
+The SSC configuration described in the previous section assumes the user has properly configured each of these services at the Csm side.
+In the following, an overall of the expected Security Stack configuration is described.
+
+\section{Expected Csm Configuration}
+\label{Subsection:ExpectedCsmConfiguration}
+\begin{itemize}
+	\item RandomGenerate:
+	\begin{itemize}
+		\item CsmRandomGenerate primitive.
+		\item CsmKey not required.
+		\item CsmJob with CsmJobInterfaceUsePort set to CRYPTO\_USE\_PORT and CsmProcessingMode set to CRYPTO\_PROCESSING\_SYNC.
+	\end{itemize}
+
+	\item MacGenerate for RAM\_KEY:
+	\begin{itemize}
+		\item CsmMacGenerate primitive.
+		\item CsmKey required for RAM\_KEY with CsmKeyUsePort set to True.
+		\item CsmJob with CsmJobInterfaceUsePort set to CRYPTO\_USE\_PORT\_OPTIMIZED and CsmProcessingMode set to CRYPTO\_PROCESSING\_SYNC.
+		\item CryptoKey/CryptoKeyType/CryptoKeyElement for RAM\_KEY.
+	\end{itemize}
+
+	\item MacGenerate for Security Access:
+	\begin{itemize}
+		\item CsmMacGenerate primitive.
+		\item CsmKey required for UNLOCK\_ECU\_KEY with CsmKeyUsePort set to False.
+		\item CsmJob with CsmJobInterfaceUsePort set to CRYPTO\_USE\_PORT and CsmProcessingMode set to CRYPTO\_PROCESSING\_SYNC.
+		\item CryptoKey/CryptoKeyType/CryptoKeyElement for UNLOCK\_ECU\_KEY.
+	\end{itemize}
+
+	\item MacGenerate for Encrypted Services:
+	\begin{itemize}
+		\item CsmMacGenerateDataMaxLength: Define the max size of the input data lenght in bytes for the RID 04DB/04DC.
+	\end{itemize}
+
+	\item MacVerify for Security Access:
+	\begin{itemize}
+		\item CsmMacVerify primitive.
+		\item CsmKey required for RAM\_KEY with CsmKeyUsePort set to False.
+		\item CsmJob with CsmJobInterfaceUsePort set to CRYPTO\_USE\_PORT and CsmProcessingMode set to CRYPTO\_PROCESSING\_SYNC.
+		\item CryptoKey/CryptoKeyType/CryptoKeyElement for RAM\_KEY.
+	\end{itemize}
+
+	\item Encrypt:
+	\begin{itemize}
+		\item  CsmEncrypt primitive.
+		\item  CsmKey for RAM\_KEY and Initialization Vector with CsmKeyUsePort set to True.
+		\item  CsmJob with CsmJobInterfaceUsePort set to CRYPTO\_USE\_PORT and CsmProcessingMode set to CRYPTO\_PROCESSING\_SYNC.
+		\item  CryptoKey/CryptoKeyType referring to two CryptoKeyElements: RAM\_KEY and Initialization Vector.
+		\item  CsmEncryptDataMaxLength:Max size of the input plaintext length in bytes for the RID \\04DB/04DC.
+		\item  CsmEncryptResultMaxLength:Max size of the output cipher length in bytes for the RID \\04DB/04DC.
+	\end{itemize}
+
+	\item Decrypt:
+	\begin{itemize}
+		\item  CsmDecrypt primitive.
+		\item  CsmKey for RAM\_KEY and Initialization Vector with CsmKeyUsePort set to True.
+		\item  CsmJob with CsmJobInterfaceUsePort set to CRYPTO\_USE\_PORT and CsmProcessingMode set to CRYPTO\_PROCESSING\_SYNC.
+		\item  CryptoKey/CryptoKeyType referring to two CryptoKeyElements: RAM\_KEY and Initialization Vector.
+		\item  CsmDecryptResultMaxLength: Max size of the output length in bytes (64) of the decryption of M1M2M3 for RID 0x0200.
+		\item  CsmDecryptAlgorithmKeyLength: KP Key size in bytes (16) for the RID 0x0200.
+	\end{itemize}
+
+	\item Hash:
+	\begin{itemize}
+		\item  CsmHash primitive (CsmHashResultLength = 32).
+		\item CsmJob with CsmJobInterfaceUsePort set to CRYPTO\_USE\_PORT\_OPTIMIZED and CsmProcessingMode set to CRYPTO\_PROCESSING\_SYNC.
+	\end{itemize}
+
+	\item KeyManagement (KeyElementGet, KeyElementSet and KeySetValid):
+	\begin{itemize}
+		\item Separate CsmKey per each Key Slot include RAM\_KEY, UNLOCK Key, MASTER Key and General Keys.
+		\item Number of CsmKey configured in Csm are based on the number of key slots supported (NOKSS).  
+	\end{itemize}
+
+	\item SBAT Signature Verification:
+	\begin{itemize}
+		\item CsmJob with:
+			\begin{itemize}
+			\item CsmJobInterfaceUsePort set to CRYPTO\_USE\_PORT
+			\item CsmProcessingMode set to CRYPTO\_PROCESSING\_SYNC
+			\item Reference to the CsmPrimitive configured to this scope
+			\item Reference to the Csm Key configured to this scope
+			\end{itemize}
+		\item A CsmPrimitive/CsmSignatureVerify with a proper configuration of the fields to respect the desired DSA supported by the ECU (RSA2048 PKCS v1.5 or EDSA25519).
+		\item A CsmKey RAM\_KEY for store the Key used for the signature validation with: 
+			\begin{itemize}
+			\item CsmJobInterfaceUsePort set to CRYPTO\_USE\_PORT to TRUE
+			\item CsmKeyRef/CryIfKey/CryptoKey/CryptoKeyTypeRef/CryptoKeyElement with: 
+				\begin{itemize}
+				\item for EdDSA key (32 B, 256 bit) the CryptoKeyElementFormat shall not be configured but CryptoRbElementType shall be CRYPTO\_ELEMENT\_TYPE\_EDDSA\_ED25519\_PUB\_ KEY
+				\item for RSA keys (256 B, 2048 bit)  the CryptoKeyElementFormat shall be CRYPTO\_KE\_ FORMAT\_BIN\_RSA\_PUBLICKEY 
+				\item it is not needed to be stored in NvM
+				\item it SHALL support ReadAccess and WriteAccess.
+				\item this CryptoKeyElement SHALL be the only one referenced in the CryptoKeyElementRef of the CsmKey.
+				\end{itemize}
+			\end{itemize}
+	\end{itemize}
+\end{itemize}
+
+Regarding the CsmKey RAM\_KEY, there shall be two instances of it at the Csm side:
+\begin{itemize}
+	\item The one for MacGenerate, MacVerify, Encrypt, Decrypt, KeyManagement shall have three CryptoKeyElements: 
+	\begin{itemize}
+		\item CRYPTO\_KE\_MAC\_KEY (KeyElementId 1)
+		\item CRYPTO\_KE\_MAC\_PROOF (KeyElementId 2)
+		\item CRYPTO\_KE\_CIPHER\_IV (KeyElementId 5)
+	\end{itemize}
+	\item  The one for SBAT Signature Verification shall have one CryptoKeyElement:
+	\begin{itemize}
+		\item CRYPTO\_KE\_SIGNATURE\_KEY (KeyElementId 1)
+	\end{itemize}
+\end{itemize}
+
+For both of them the CryptoRbHsmKeySlotId shall be set to VOLATILE\_BASIC\_SHE\_RAM\_KEY

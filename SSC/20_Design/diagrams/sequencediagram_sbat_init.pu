@@ -1,0 +1,62 @@
+@startuml sequencediagram_sbat_init
+skinparam sequence {
+  ArrowColor black
+  ArrowFontName Bitstream Vera Sans
+  LifeLineBorderColor black
+
+  ParticipantBorderColor black
+  ParticipantBackgroundColor #B8CED9
+  ParticipantFontName Bitstream Vera Sans
+  ParticipantFontSize 13
+  ParticipantFontColor black
+}
+
+Actor Tester
+control Scheduler1 as Task1
+control Scheduler2 as Task2
+participant DCM as DCM
+box SSC
+  participant Sum_Ssc_Autosar_Runnables as Autosar_Runnables
+  participant Sum_Ssc_Main as Ssc_Main
+  participant Sum_Ssc_SBAT_Validation as SBAT_Val
+  participant Sum_Ssc_EcuUnlock as Ecu_Unlock
+end box
+
+group Init phase
+Task2 -> Autosar_Runnables: RE_SSC_Init()
+activate Autosar_Runnables
+Autosar_Runnables -> Ssc_Main: Ssc_Main_Init()
+activate Ssc_Main
+Ssc_Main -> Ecu_Unlock: Ssc_EcuUnlock_Init()
+activate Ecu_Unlock
+
+Ecu_Unlock -> Ecu_Unlock: Call Ssc_GetInitializeHWIO_SP_Status
+alt Secure Boot Supported
+    alt GHSM Init Successful
+        Ecu_Unlock -> Ecu_Unlock: Set Ssc_CheckGHSMInitStatus
+        Ecu_Unlock -> Ecu_Unlock: Set Ssc_isGHSMCheckFinish
+        Ecu_Unlock --> SBAT_Val: SSC_ValidationProcess()
+        activate SBAT_Val
+        SBAT_Val -> SBAT_Val: SSC_ValidationProcess()
+        deactivate SBAT_Val
+    else GHSM Init Failed
+        Ecu_Unlock --> Ecu_Unlock: Reset Ssc_CheckGHSMInitStatus
+        Ecu_Unlock --> Ecu_Unlock: Set Ssc_isGHSMCheckFinish
+    end
+    alt GHSM BUSY
+        Ecu_Unlock -> Ecu_Unlock: Reset Ssc_CheckGHSMInitStatus
+        Ecu_Unlock -> Ecu_Unlock: Reset Ssc_isGHSMCheckFinish
+    end
+else Secure Boot Not Supported but SBAT supported
+    Ecu_Unlock -> SBAT_Val: SSC_ValidationProcess()
+    activate SBAT_Val
+    SBAT_Val -> SBAT_Val: SSC_ValidationProcess()
+    deactivate SBAT_Val
+end
+
+deactivate Ecu_Unlock
+deactivate Ssc_Main
+deactivate Autosar_Runnables
+end
+
+@enduml

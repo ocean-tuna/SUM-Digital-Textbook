@@ -1,0 +1,1052 @@
+import bsw;
+import bsw::SscModule;
+extension org::eclipse::xtend::util::stdlib::io;
+extension templates::mathlib;
+extension Sum_Ssc;
+
+/* Required parameters for general configuration */
+
+/* ISPKSP parameter must exist */
+context SscGeneral
+ERROR "SUM_SSC: IntgrtedSecrtyPeriphrlKeyStrgPresent is a mandatory parameter!" :
+    (isSecPSupport(this) != null)
+;
+
+/* IVMAS parameter must exist */
+context SscGeneral
+ERROR "SUM_SSC: inVehicleMessageAuthentictnSupprted is a mandatory parameter!" :
+    (isIVMASupported(this) != null)
+;
+
+/* If ISPKSP is equal to 0x00 then IVMAS must be equal to 0x00 [$Satisfies $SDD_SSC 405] */
+context SscGeneral
+    if (isSecPSupport(this) == false)
+ERROR "SUM_SSC: parameter inVehicleMessageAuthentictnSupprted MUST be FALSE if IntgrtedSecrtyPeriphrlKeyStrgPresent is FALSE!" :
+    (isIVMASupported(this) == false)
+;
+
+/* NOKSS parameter must exist */
+context SscGeneral
+ERROR "SUM_SSC: SscNumberOfKeySlotsSupported is a mandatory parameter!" :
+    (sscNumberOfKeySlotsSupported != null)
+;
+
+/* If ISPKSP is equal to 0x01 then NOKSS must be greater than 0x00 [$Satisfies $SDD_SSC 406] */
+context SscGeneral
+    if (isSecPSupport(this) == true)
+ERROR "SUM_SSC: parameter SscNumberOfKeySlotsSupported MUST be greater than 0 if IntgrtedSecrtyPeriphrlKeyStrgPresent is TRUE!" :
+    (sscNumberOfKeySlotsSupported > 0)
+;
+
+/* If ISPKSP is equal to 0x00 then NOKSS must be equal to 0x00 [$Satisfies $SDD_SSC 407] */
+context SscGeneral
+    if (isSecPSupport(this) == false)
+ERROR "SUM_SSC: parameter SscNumberOfKeySlotsSupported MUST be equal to 0 if IntgrtedSecrtyPeriphrlKeyStrgPresent is FALSE!" :
+    (sscNumberOfKeySlotsSupported == 0)
+;
+
+/*************************************************************************************************/
+/*START********************** SscMessage Container common part **********************************/
+/***********************************************************************************************/
+
+/* The Authentication ID must be unique */
+context SscConfigSet
+ERROR "SUM_SSC: The Authentication ID must be unique!" :
+    (isSscAuthIdSame(sscMessage) == true)
+;
+
+/* SscSecOCRef must exist */
+/* Reference to SecOC must be configured for non-Service Protocol message */
+context SscMessage
+if (sscAuthenticationId < 25769803776)
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscSecOCRef must be configured for non-Service Protocol message!" :
+    (sscSecOCRef != null)
+;
+
+/* Authentication ID must exist */
+context SscMessage
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscAuthenticationId is a mandatory parameter for a PROTECTED message!" :
+    (sscAuthenticationId != null)
+;
+
+/* Authentication ID must be in range 0 - 0x06FFFFFFFF */
+context SscMessage
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscAuthenticationId must be in the range [0-30064771071]!" :
+    ((sscAuthenticationId >= 0) && (sscAuthenticationId <= 30064771071))
+;
+
+/* Having the same Authentication ID on a Tx and Rx PDU is not supported */
+context SscConfigSet
+ERROR "SUM_SSC: Having the same Authentication ID on a Tx and Rx PDU is not supported!" :
+    sscMessage.forAll(a1 | sscMessage.notExists(a2 | a1 != a2 && (a1.sscAuthenticationId == a2.sscAuthenticationId) && (a1.sscMessageType != a2.sscMessageType)))
+;
+
+/* There must be a 1 to 1 correspondence between Rx PDUs having the same Authentication ID */
+context SscConfigSet
+ERROR "SUM_SSC: There must be a 1 to 1 correspondence between Rx PDUs and Authentication ID for non-SOME/IP traffic!" :
+    sscMessage.forAll(a1 | (a1.sscMessageType == "TRANSMIT") || (a1.sscAuthenticationId >= 25769803776) || sscMessage.notExists(a2 | a1 != a2 && (a1.sscAuthenticationId == a2.sscAuthenticationId)))
+;
+
+/* Message Type must exist */
+context SscMessage
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscMessageType must be configured!" :
+    (sscMessageType != null)
+;
+
+/* MAC_STATUS init value must exist */
+context SscMessage
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscMsgMacStatusInit must be configured!" :
+    (sscMsgMacStatusInit != null)
+;
+
+/* Security Flag must exist */
+context SscMessage
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscSecurityFlags must be configured!" :
+    (sscSecurityFlags != null)
+;
+
+context SscMessage
+    if((sscMessageType == "TRANSMIT")&&(sscAuthenticationId < 25769803776))
+    ERROR "SUM_SSC: For Tx message "+this.shortName+", SecOCTxProcessing/SecOCAuthInfoTruncLength ("+this.sscSecOCRef.secOCAuthInfoTruncLength+") in the associated SscSecOCRef must not be greater than
+    the CsmMacGenerateResultLength ("+this.sscMessageInfo.first().sscCsmJobRef.csmJobPrimitiveRef.csmMacGenerate.csmMacGenerateConfig.csmMacGenerateResultLength * 8+") configured for the corresponding SscMessageInfo/SscCsmJobRef CsmJobPrimitive":
+    SSC_CheckSecuredTx_nonSOMEIP(this) == true
+;
+/*************************************************************************************************/
+/*END************************ SscMessage Container common part **********************************/
+/***********************************************************************************************/
+
+
+/*************************************************************************************************/
+/*START********************* sscKeySlotCsmKeyMapping Container ********************************/
+/***********************************************************************************************/
+/* Check that the key lost number is in the acceptable range for the current configuration */
+context SscKeySlotCsmKeyMapping
+if (isSscSecPIntegrated(parent.parent.sscGeneral) == true)
+ERROR "SUM_SSC: In SscKeySlotCsmKeyMapping container," + shortName + " defines a Key Slot Number parameter must be in range [0 - "+ parent.parent.sscGeneral.sscNumberOfKeySlotsSupported +"] or equal 255 (MASTER Key) !":
+    (  (this.sscKeySlotNumber <= parent.parent.sscGeneral.sscNumberOfKeySlotsSupported)
+    || (this.sscKeySlotNumber == 255) /* Reserved value for the MASTER_ECU_KEY key */
+    )
+;
+
+/* Check that there are no duplicate mappings KeySlotNumber <--> KeyID */
+context SscKeySlotCsmKeyMapping
+if (isSscSecPIntegrated(parent.parent.sscGeneral) == true)
+ERROR "SUM_SSC: " + shortName + " is a duplicate mapping for the Key Slot Number parameter!":
+    (parent.sscKeySlotCsmKeyMapping.select(map | map.sscKeySlotNumber == this.sscKeySlotNumber).size == 1)
+;
+
+/* Check that there are no duplicate mappings KeySlotNumber <--> KeyID */
+context SscKeySlotCsmKeyMapping
+if (isSscSecPIntegrated(parent.parent.sscGeneral) == true)
+ERROR "SUM_SSC: " + shortName + " is a duplicate mapping for the Key Reference parameter!":
+    (parent.sscKeySlotCsmKeyMapping.select(map | map.csmKeyRef == this.csmKeyRef).size == 1)
+;
+/*************************************************************************************************/
+/*END************************ sscKeySlotCsmKeyMapping Container *******************************/
+/***********************************************************************************************/
+
+
+/*************************************************************************************************/
+/*START******************* SscMessage - SscMessageInfo Container ********************************/
+/***********************************************************************************************/
+/* Keysloyt Number must exist and be in the supported range */
+context SscMessage
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscKeySlotNumber is a mandatory parameter for a PROTECTED message!" :
+    (sscMessageInfo.sscKeySlotNumber != null)
+;
+
+/* Check that MessageInfo do not contain invalid/undefined Key Slot Numbers */
+context SscMessageInfo
+ERROR "SUM_SSC: sscMessageInfo " + shortName + ": the SscKeySlotNumber parameter's value has no defined mapping to a CSM Key ID inside the SscConfigSet.sscKeySlotCsmKeyMapping container!" :
+    (parent.parent.sscKeySlotCsmKeyMapping.exists(map | map.sscKeySlotNumber == sscKeySlotNumber))
+;
+
+/* Check that the Key Slot Number for the MessageInfo is the appropriate value for the CSM Key ID used by the CSM job */
+context SscMessageInfo
+ERROR "SUM_SSC: sscMessageInfo " + shortName + ": the SscKeySlotNumber parameter's value doesn't match the Key Slot Number value associated to the CSM Key ID value for the referenced CSM job as mapped inside the SscConfigSet.sscKeySlotCsmKeyMapping container!" :
+    (  (parent.parent.sscKeySlotCsmKeyMapping.select(map | map.sscKeySlotNumber == sscKeySlotNumber).size == 1)
+    && (parent.parent.sscKeySlotCsmKeyMapping.select(map | map.sscKeySlotNumber == sscKeySlotNumber).get(0).csmKeyRef.csmKeyId == sscCsmJobRef.csmJobKeyRef.csmKeyId)
+    )
+;
+
+/* [$Satisfies $SDD_SSC 404] */
+context SscMessage
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscKeySlotNumber outside of supported configured range (2 - " + parent.parent.sscGeneral.sscNumberOfKeySlotsSupported + ")!" :
+    ( sscMessageInfo.sscKeySlotNumber.forAll(n | n>=2 && n<= parent.parent.sscGeneral.sscNumberOfKeySlotsSupported ) )
+;
+
+/* TxModule must exist, be of a specific supported length, and not contain any unsupported characters */
+context SscMessage
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscTxModule is a mandatory parameter for a PROTECTED message!" :
+    (sscMessageInfo.sscTxModule != null)
+;
+
+context SscMessage
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscTxModule longer than supported!" :
+    (sscMessageInfo.sscTxModule.size <= 9)
+;
+
+context SscMessage
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscTxModule contains an unsupported character!" :
+    ( sscMessageInfo.sscTxModule.forAll( n | n.matches("^\\w+$") ) )
+;
+
+/* The default value for the calibration parameter must exist */
+context SscMessage
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscCalibrationEntryInit is a mandatory parameter for a PROTECTED message!" :
+    (sscMessageInfo.sscCalibrationEntryInit != null)
+;
+
+/* The MACT can only contain one entry with a given Authentication ID and Tx Module pair */
+context SscConfigSet
+ERROR "SUM_SSC: The MACT can only contain one entry with a given Authentication ID and Tx Module pair for non-SOME/IP traffic!" :
+    sscMessage.forAll(a1 | (a1.sscAuthenticationId >= 25769803776) || sscMessage.notExists(a2 | a1 != a2 && (a1.sscAuthenticationId == a2.sscAuthenticationId) && (a1.sscMessageInfo.sscTxModule == a2.sscMessageInfo.sscTxModule)))
+;
+
+/* Calibration default value can only be true for one instance of a message with a given Authentication ID */
+context SscMessage
+ERROR "SUM_SSC: SscCalibrationEntryInit can only be true for one instance of a message with a given Authentication ID!" :
+    (sscMessageInfo.forAll(a1 | a1.sscCalibrationEntryInit == false || sscMessageInfo.notExists(a2 | a1 != a2 && (a2.sscCalibrationEntryInit == true))))
+;
+/*************************************************************************************************/
+/*END********************* SscMessage - SscMessageInfo Container ********************************/
+/***********************************************************************************************/
+
+/*************************************************************************************************/
+/*START************************ SscMessage - Counter Sync Message Container *********************/
+/***********************************************************************************************/
+/* The Counter reference must exist */
+context SscMessage
+if (sscAuthenticationId < 25769803776)
+ERROR "SUM_SSC: SscMessage " + shortName + ": SscCounterSyncMsg is mandatory for messages containing truncated freshness counter in their payload!" :
+    ((sscCounterSyncMsg != null && sscSecOCRef.secOCFreshnessValueTruncLength < 64) || (sscSecOCRef.secOCFreshnessValueTruncLength == 64))
+;
+
+/* Counter ID bytes must be representable as two hexadecimal digits */
+context SscMessage
+if (sscCounterSyncMsg != null)
+  ERROR "SUM_SSC: SscCounterSyncMsg " + shortName + ": SscCounterIdByte0 must be representable as 2 hexadecimal digits!" :
+  (sscCounterSyncMsg.sscCounterIdByte0 != null) && (sscCounterSyncMsg.sscCounterIdByte0 < 256)
+;
+
+context SscMessage
+if (sscCounterSyncMsg != null)
+  ERROR "SUM_SSC: SscCounterSyncMsg " + shortName + ": SscCounterIdByte1 must be representable as 2 hexadecimal digits!" :
+    (sscCounterSyncMsg.sscCounterIdByte1 != null) && (sscCounterSyncMsg.sscCounterIdByte1 < 256)
+;
+
+context SscMessage
+if (sscCounterSyncMsg != null)
+ERROR "SUM_SSC: SscCounterSyncMsg " + shortName + ": SscCounterIdByte2 must be representable as 2 hexadecimal digits!" :
+    (sscCounterSyncMsg.sscCounterIdByte2 != null) && (sscCounterSyncMsg.sscCounterIdByte2 < 256)
+;
+
+context SscMessage
+if (sscCounterSyncMsg != null)
+ERROR "SUM_SSC: SscCounterSyncMsg " + shortName + ": SscCounterIdByte3 must be representable as 2 hexadecimal digits!" :
+    (sscCounterSyncMsg.sscCounterIdByte3 != null) && (sscCounterSyncMsg.sscCounterIdByte3 < 256)
+;
+
+context SscMessage
+if (sscCounterSyncMsg != null)
+ERROR "SUM_SSC: SscCounterSyncMsg " + shortName + ": SscCounterIdByte4 must be representable as 2 hexadecimal digits!" :
+    (sscCounterSyncMsg.sscCounterIdByte4 != null) && (sscCounterSyncMsg.sscCounterIdByte4 < 256)
+;
+
+context SscMessage
+if (sscCounterSyncMsg != null)
+ERROR "SUM_SSC: SscCounterSyncMsg " + shortName + ": SscCounterIdByte4 must be in the range [1-4]!" :
+    (sscCounterSyncMsg.sscCounterIdByte4 != null) && (sscCounterSyncMsg.sscCounterIdByte4 >= 1) && (sscCounterSyncMsg.sscCounterIdByte4 <= 4)
+;
+
+/* The Counter reference must NOT exist for PROTECTED messages with SecOCFreshnessValueTruncLength equal to 64 */
+context SscMessage
+if (sscAuthenticationId < 25769803776)
+ERROR "SUM_SSC: SscMessage " + shortName + ": For non-Service Protocol: SscCounterRef shall not be configured PROTECTED message with Freshness Counter equal to 64 bits!" :
+    ((sscCounterSyncMsg != null && sscSecOCRef.secOCFreshnessValueTruncLength < 64) || (sscCounterSyncMsg == null && sscSecOCRef.secOCFreshnessValueTruncLength == 64))
+;
+
+context SscMessage
+if (sscAuthenticationId > 25769803776)
+ERROR "SUM_SSC: SscMessage " + shortName + ": For Service Protocol: SscCounterRef shall not be configured!" :
+    (sscCounterSyncMsg == null)
+;
+
+/* The Counter ID must be unique */
+context SscConfigSet
+ERROR "SUM_SSC: The Counter ID must be unique!" :
+    (isSscAnyCounterSyncIdSame(sscMessage) == true)
+;
+
+/* The Counter PDU reference must exist */
+context SscMessage
+    if (sscCounterSyncMsg != null)
+    ERROR "SUM_SSC: SscCounterSyncMsg " + shortName + ": sscCounterIpduRef is a mandatory parameter for every Counter Sync Message!" :
+	(sscCounterSyncMsg.sscCounterIpduRef != null)
+;
+
+/* There must be a 1 to 1 correspondence between Tx PDUs and Counters */
+context SscConfigSet
+ERROR "SUM_SSC: There must be a 1 to 1 correspondence between Tx PDUs and Counters!" :
+    (isSscAnyCounterSyncIdSame_TxMessage(sscMessage) == true)
+;
+
+/* There must be a 1 to 1 correspondence between Rx PDUs and Counters */
+context SscConfigSet
+ERROR "SUM_SSC: There must be a 1 to 1 correspondence between Rx PDUs and Counters!" :
+    (isSscAnyCounterSyncIdSame_RxMessage(sscMessage) == true)
+;
+/*************************************************************************************************/
+/*END************************ SscMessage - Counter Sync Message Container ***********************/
+/***********************************************************************************************/
+
+/* The NvmBlockDescriptor reference must exist if there is at least one protected message */
+context SscConfigSet
+    if(sscMessage.size > 0)
+    ERROR "SUM_SSC: SscCountersNvmBlockRef is a mandatory parameter for a PROTECTED messages!" :
+    (parent.sscGeneral.sscCountersNvmBlockRef != null)
+;
+
+/* The nvMRamBlockDataAddress for the CountersNvmBlockDescriptor reference must exist */
+context Ssc
+    if (sscConfigSet.sscMessage.size > 0)
+    ERROR "SUM_SSC: the NvMRamBlockDataAddress of " + sscGeneral.sscCountersNvmBlockRef.shortName + " is a mandatory parameter for PROTECTED SscMessages!" :
+    (sscGeneral.sscCountersNvmBlockRef.nvMRamBlockDataAddress != null)
+;
+
+/* The SscPN must exist if a CAN message is configured */
+/* PN config applies only to CAN messages (AuthID 0x01...) in range [4294967296, 8589934591] */
+context SscConfigSet
+    if (sscMessage.size > 0)&&(Ssc_SecuredMessageCount_CAN(sscMessage) > 0)
+    ERROR "SUM_SSC: please specify all the PNs that the configured messages participate into!" :
+    (sscPN.size > 0)
+;
+
+/* Each SscPN shall reference at least one SscMessage */
+context SscConfigSet
+    if (sscPN != null)
+    ERROR "SUM_SSC: please verify that all configured SscPNs have a reference to every associated SscMessage, otherwise delete the unnecessary SscPNs!" :
+    (sscPN.forAll(e | e.sscMessageRef.size > 0))
+;
+
+/* Each SscMessage shall be at least referenced once by a SscPN */
+/*context SscConfigSet
+    if (sscMessage != null && sscPN != null)
+    ERROR "SUM_SSC: each SscMessage shall be referenced by all the SscPN(s) into which it participates! The following SscMessages are not referenced by any SscPN:\n" + Ssc_Prv_MessagesWithNoPnRefToString(sscMessage, sscPN) :
+    (sscMessage.forAll(a1 | sscPN.select(a2 | a2.sscMessageRef.exists(e | e.shortName == a1.shortName)).size > 0 ))
+;*/
+
+/* SscRandomGenerateJobRef parameter must exist */
+context SscConfigSet
+    if (isSecPSupport(parent.sscGeneral) != false)
+    ERROR "SUM_SSC: SscRandomGenerateJobRef is a mandatory parameter!" :
+    (sscCsmReferences.sscRandomGenerateJobRef != null)
+;
+
+/* SscMacGenerateUnlockECUKeyJobRef parameter must exist for ECUs with HSM */
+context SscConfigSet
+    if (isSecPSupport(parent.sscGeneral) != false)
+    ERROR "SUM_SSC: SscMacGenerateUnlockECUKeyJobRef is a mandatory parameter for ECUs with HSM!" :
+    (sscCsmReferences.sscMacGenerateUnlockECUKeyJobRef != null)
+;
+
+/* SscMacVerifyRamKeyJobRef parameter must exist for ECUs with HSM */
+context SscConfigSet
+    if (isSecPSupport(parent.sscGeneral) != false)
+    ERROR "SUM_SSC: SscMacVerifyRamKeyJobRef is a mandatory parameter for ECUs with HSM!" :
+    (sscCsmReferences.sscMacVerifyRamKeyJobRef != null)
+;
+
+/* SscEncryptJobRef parameter must exist for ECUs with HSM */
+context SscConfigSet
+    if (isSecPSupport(parent.sscGeneral) != false)
+    ERROR "SUM_SSC: SscEncryptJobRef is a mandatory parameter for ECUs with HSM!" :
+    (sscCsmReferences.sscEncryptJobRef != null)
+;
+
+/* If a Memory Range is present, all its parameters must be configured */
+context SscConfigSet
+    if (sscMemoryRange != null)
+    ERROR "SUM_SSC: All memory range parameters are mandatory! Please complete the configuration of " + sscMemoryRange.select(e | e.sscMemoryRangeType == null || e.sscMemoryRangeStart == null || e.sscMemoryRangeEnd == null).first().shortName :
+    (sscMemoryRange.forAll(e | e.sscMemoryRangeType != null) && sscMemoryRange.forAll(e | e.sscMemoryRangeStart != null) && sscMemoryRange.forAll(e | e.sscMemoryRangeEnd != null))
+;
+
+/* NvM references related to encrypted session keys shall be configured as mandatory */
+context SscGeneral
+ERROR "SUM_SSC: sscEncryptedSessionKeyNvmBlockRef is a mandatory parameter and must not be null" :
+	(sscEncryptedSessionKeyNvmBlockRef != null)
+;
+
+context SscGeneral
+ERROR "SUM_SSC: sscEncryptedSessionKeyFlagNvmBlockRef is a mandatory parameter and must not be null" :
+	(sscEncryptedSessionKeyFlagNvmBlockRef != null)
+;
+
+
+/* Verify the configuration of RIDs 0x04DB and 0x04DC */
+context SscGeneral
+	if (sscRID04DBEncryptedDIDRead_Support == true)
+ERROR "SUM_SSC Reference to Routine 04DB in Dcm shall not be NULL when RID 04DB is supported":
+	(parent.sscConfigSet.sscDcmReferences.sscRID04DBInfosRef != null)
+;
+
+context SscGeneral
+	if (sscRID04DCEncryptedMemoryRead_Support == true)
+ERROR "SUM_SSC Reference to Routine 04DC in Dcm shall not be NULL when RID 04DC is supported":
+	(parent.sscConfigSet.sscDcmReferences.sscRID04DCInfosRef != null)
+;
+
+context SscGeneral
+	if(sscRID04DBEncryptedDIDRead_Support == true)
+ERROR "The maximum number of supported DID for RID 0x04DB shall be specified":
+	(sscRID04DB_MaxNumberOfDIDSupported != null && sscRID04DB_MaxNumberOfDIDSupported > 0)
+;
+
+context SscGeneral
+	if (sscAPSRKP_Support == true)
+ERROR "Configuration of APSRKP memory addresses is missing. Please add SscConfigSet/SscAPSRKP container":
+	(parent.sscConfigSet.sscAPSRKP != null)
+;
+
+context SscGeneral
+	if (sscAPSRKP_Support == true)
+ERROR "DID 0xE0B1 reference is missing in sscConfigSet.sscDcmReferences":
+	(parent.sscConfigSet.sscDcmReferences.did_E0B1_Reference != null)
+;
+
+context SscGeneral
+	if ((sscAPSRKP_Support == true) && (parent.sscConfigSet.sscAPSRKP != null))
+ERROR "Configuration of Default Root Public Key - Region0 memory address is missing or is in wrong format (4 Bytes in hexadecimal notation). Please review SscConfigSet/SscAPSRKP container configuration.":
+	((parent.sscConfigSet.sscAPSRKP.sscDefaultRootPublicKeyRegion0_APSRKPBootInfoBlock != null) && (parent.sscConfigSet.sscAPSRKP.sscDefaultRootPublicKeyRegion0_APSRKPBootInfoBlock.matches("0x[0-9a-fA-F]+")) && (parent.sscConfigSet.sscAPSRKP.sscDefaultRootPublicKeyRegion0_APSRKPBootInfoBlock.toString().length == 10))
+;
+
+context SscGeneral
+	if ((sscAPSRKP_Support == true) && (parent.sscConfigSet.sscAPSRKP != null))
+ERROR "Configuration of Cys Info Blocks memory addresses is not complete. Please provide the information by adding a SscConfigSet/SscAPSRKP/SscCysInfoBlocks subcontainer per each block":
+	(parent.sscConfigSet.sscAPSRKP.sscCysInfoBlocks.size == 2)
+;
+
+context SscGeneral
+	if ((sscAPSRKP_Support == true) && (parent.sscConfigSet.sscAPSRKP != null))
+ERROR "Two Cys Info Blocks having the same SscCysInfoBlock_Id. Please configure a different SscCysInfoBlock_Id per each block (SscCysInfoBlockA or SscCysInfoBlockB)":
+	((parent.sscConfigSet.sscAPSRKP.sscCysInfoBlocks.select(e | e.sscCysInfoBlock_Id == "SscCysInfoBlockA").size == 1) && (parent.sscConfigSet.sscAPSRKP.sscCysInfoBlocks.select(e | e.sscCysInfoBlock_Id == "SscCysInfoBlockB").size == 1))
+;
+
+context SscGeneral
+	if ((sscAPSRKP_Support == true) && (parent.sscConfigSet.sscAPSRKP != null) && (parent.sscConfigSet.sscAPSRKP.sscCysInfoBlocks != null))
+ERROR "Configuration of Cys Info Block A memory address is missing or is in wrong format (4 Bytes in hexadecimal notation). Please review the associated SscCysInfoBlocks/SscCysInfoBlock_StartAddress configuration.":
+	((Ssc_GetCysInfoBlockA_Address(parent.sscConfigSet) != null) && (Ssc_GetCysInfoBlockA_Address(parent.sscConfigSet).matches("0x[0-9a-fA-F]+")) && (Ssc_GetCysInfoBlockA_Address(parent.sscConfigSet).toString().length == 10) )
+;
+
+context SscGeneral
+	if ((sscAPSRKP_Support == true) && (parent.sscConfigSet.sscAPSRKP != null) && (parent.sscConfigSet.sscAPSRKP.sscCysInfoBlocks != null))
+ERROR "Configuration of Cys Info Block B memory address is missing or is in wrong format (4 Bytes in hexadecimal notation). Please review the associated SscCysInfoBlocks/SscCysInfoBlock_StartAddress configuration.":
+	((Ssc_GetCysInfoBlockB_Address(parent.sscConfigSet) != null) && (Ssc_GetCysInfoBlockB_Address(parent.sscConfigSet).matches("0x[0-9a-fA-F]+")) && (Ssc_GetCysInfoBlockB_Address(parent.sscConfigSet).toString().length == 10))
+;
+
+context SscGeneral
+	if (sscAPSRKP_Support == true)
+ERROR "APSRKP is supported, but SscDecryptJobRef is missing. Please configure a Csm Decryption Job and set this reference.":
+	( parent.sscConfigSet.sscCsmReferences.sscDecryptJobRef!=null )
+;
+
+context SscGeneral
+	if ((sscAPSRKP_Support == true) && (parent.sscConfigSet.sscAPSRKP != null))
+ERROR "SUM_SSC: if SscAPSRKP_Support is true, Ssc_Microcontrollers_Flash_Page_Size parameter in SscAPSRKP container is mandatory! Please configure it to either CIB_STRUCT_256 or CIB_STRUCT_512 to ensure CysInfoBlock structure compatibility with the FBL.":
+	( parent.sscConfigSet.sscAPSRKP.ssc_Microcontrollers_Flash_Page_Size != null )
+;
+
+context SscGeneral
+	if (sscAPSRKP_Support == true)
+ERROR "APSRKP is supported, but DID 0xE0B2 reference is missing in sscConfigSet.sscDcmReferences. Please review the configuration.":
+	(parent.sscConfigSet.sscDcmReferences.did_E0B2_Reference != null)
+;
+
+context SscGeneral
+ERROR "SUM_SSC: DID 0xE0B4 reference is missing in sscConfigSet.sscDcmReferences. Please review the configuration.":
+	(parent.sscConfigSet.sscDcmReferences.did_E0B4_Reference != null)
+;
+
+context Ssc
+    if (sscGeneral.sscAPSRKP_Support == true)
+ERROR "SUM_SSC: if SscAPSRKP_Support is true, sscHashJobRef reference is mandatory!" :
+    (sscConfigSet.sscCsmReferences.sscHashJobRef != null)
+;
+
+context Ssc
+    if (sscGeneral.sscAPSRKP_Support == true)
+ERROR "SUM_SSC: if SscAPSRKP_Support is true, sscMacGenerateRamKeyJobRef reference is mandatory!" :
+    (sscConfigSet.sscCsmReferences.sscMacGenerateRamKeyJobRef != null)
+;
+
+context Ssc
+    if ((sscGeneral.sscAPSRKP_Support == true)&&(isSecPSupport(this.sscGeneral) == true))
+ERROR "SUM_SSC: if SscAPSRKP_Support is true, Did_E0B3_Referencereference is mandatory!" :
+    (sscConfigSet.sscDcmReferences.did_E0B3_Reference != null)
+;
+
+context Ssc
+	if ((sscGeneral.sscAPSRKP_Support == true) && (sscConfigSet.sscAPSRKP != null))
+ERROR "SUM_SSC: DTC U198C_8A needs the SscVehicleRegionMessage container!":
+	( sscConfigSet.sscAPSRKP.sscVehicleRegionMessage != null)
+;
+
+context Ssc
+	if ((sscGeneral.sscAPSRKP_Support == true) && (sscConfigSet.sscAPSRKP != null) && (sscConfigSet.sscAPSRKP.sscVehicleRegionMessage != null))
+ERROR "SUM_SSC: In SscVehicleRegionMessage you had to reference the Signal of the Vehicle Region !":
+    ( sscConfigSet.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef != null)
+;
+
+/* START: Validation for RID 0x0613 */
+/* Validate NvM references to Back office counter */
+context Ssc
+	if ((sscGeneral.sscAPSRKP_Support == true) && (sscConfigSet.sscAPSRKP != null))
+ERROR "SUM_SSC if SscAPSRKP_Support is true, then reference to NvM block of the Root Public Key is MANDATORY" :
+    (sscConfigSet.sscAPSRKP.sscNvMSecFeaturesReferences != null && sscConfigSet.sscAPSRKP.sscNvMSecFeaturesReferences.sscNvMRootUpdateRecordBlockRef != null)
+;
+
+context Ssc
+    if (sscGeneral.sscAPSRKP_Support == true)
+ERROR "SUM_SSC: if SscAPSRKP_Support is true, SscRID0613InforRef is MANDATORY!" :
+    (sscConfigSet.sscDcmReferences.sscRID0613InfosRef != null)
+;
+/* END: Validation for RID 0x0613 */
+
+/******** RID 0x0614 validation section ********/
+/* Validate RID614 presence in DCM if sscSBATTypeSupported is SBAT_V2 */
+context Ssc
+	if ((isSscSBATV2Support(this.sscGeneral) == true))
+ERROR "SUM_SSC: if sscSBATTypeSupported is set to SBAT_V2, then RID 0x0614 must be in DCM and must be referenced in SSC module" :
+	( (this.eRootContainer.dcm.dcmConfigSet.dcmDsp.dcmDspRoutine.exists(e|e.dcmDspRoutineIdentifier == 1556) == true)
+	&& (sscConfigSet.sscDcmReferences.sscRID0614InfosRef != null) )
+;
+/* If sscSBATTypeSupported is !"SBAT_V2", RID614 must not be referenced in SSC */
+context Ssc
+	if ((this.sscConfigSet.sscSBAT != null) && (isSscSBATV2Support(this.sscGeneral) != true))
+ERROR "SUM_SSC: If sscSBATTypeSupported is not SBAT_V2, then RID 0x0614 must not be referenced in SSC" :
+    (sscConfigSet.sscDcmReferences.sscRID0614InfosRef == null)
+;
+
+/* Validate RID Control Option 1 */
+context Ssc
+	if ((isSscSBATV2Support(this.sscGeneral) == true)&&(sscConfigSet.sscDcmReferences.sscRID0614InfosRef != null))
+ERROR "SUM_SSC: if sscSBATTypeSupported is SBAT_V2, then Control Option 1 length of RID 0x0614 is fixed to 4 Bytes (DcmDspRoutineSignalType : UINT32)" :
+	(sscConfigSet.sscDcmReferences.sscRID0614InfosRef.dcmDspStartRoutine.dcmDspStartRoutineIn.dcmDspStartRoutineInSignal.first().dcmDspRoutineSignalType == "UINT32")
+;
+
+/* Validate NvM references to Back office counter */
+context Ssc
+	if ((isSscSBATV2Support(this.sscGeneral) == true))
+ERROR "SUM_SSC: if sscSBATTypeSupported is SBAT_V2, then reference to NvM block when Back Office Security counter is stored shall not be null" :
+	(sscGeneral.sscNvmSBIBOCntrBlockRef != null)
+;
+
+/* DID 0xF080: Verify the reference to Dcm is a mandatory parameter when SECP enabled*/
+context Ssc
+    if (isIVMASupported(this.sscGeneral) == true)
+ERROR "SUM_SSC: parameter Did_F080_Reference is mandatory if inVehicleMessageAuthentictnSupprted is TRUE!" :
+    (sscConfigSet.sscDcmReferences.did_F080_Reference != null)
+;
+
+/* DID 0xF081: Verify the reference to Dcm is a mandatory parameter when SECP enabled*/
+context Ssc
+ERROR "SUM_SSC: parameter Did_F081_Reference is mandatory and must not be null" :
+    (sscConfigSet.sscDcmReferences.did_F081_Reference != null)
+;
+
+/* DID 0xF084: Verify the reference to Dcm is a mandatory parameter when SECP enabled*/
+context Ssc
+ERROR "SUM_SSC: parameter Did_F084_Reference is mandatory and must not be null" :
+    (sscConfigSet.sscDcmReferences.did_F084_Reference != null)
+;
+
+/* Check for DCM data signal reference for DID F084 */
+context Ssc
+    if (sscConfigSet.sscDcmReferences.did_F084_Reference != null)
+ERROR "Only one DCM data signal is allowed for DID F084, and it must be of type UINT8_DYN" :
+    (sscConfigSet.sscDcmReferences.did_F084_Reference.dcmDspDidSignal.size == 1
+    && sscConfigSet.sscDcmReferences.did_F084_Reference.dcmDspDidSignal.get(0).dcmDspDidDataRef.dcmDspDataType == "UINT8_DYN")
+;
+
+/* RID 0x021E: Verify the reference to Dcm is a mandatory parameter when SECP enabled*/
+context Ssc
+    if (isIVMASupported(this.sscGeneral) == true)
+ERROR "SUM_SSC: parameter RoutineService_21E_Reference is mandatory if inVehicleMessageAuthentictnSupprted is TRUE!" :
+    (sscConfigSet.sscDcmReferences.routineService_21E_Reference != null)
+;
+
+/* RID 0x0204: Verify the reference to Dcm is a mandatory parameter when SECP enabled*/
+context Ssc
+    if (isIVMASupported(this.sscGeneral) == true)
+ERROR "SUM_SSC: parameter RoutineService_204_Reference is mandatory if inVehicleMessageAuthentictnSupprted is TRUE!" :
+    (sscConfigSet.sscDcmReferences.routineService_204_Reference != null)
+;
+
+/* RID 0x0205: Verify the reference to Dcm is a mandatory parameter when SECP enabled*/
+context Ssc
+    if (isIVMASupported(this.sscGeneral) == true)
+ERROR "SUM_SSC: parameter RoutineService_205_Reference is mandatory if inVehicleMessageAuthentictnSupprted is TRUE!" :
+    (sscConfigSet.sscDcmReferences.routineService_205_Reference != null)
+;
+
+/* RID 0x0272: Verify the reference to Dcm is a mandatory parameter when SECP enabled*/
+context Ssc
+    if (isSecPSupport(this.sscGeneral) == true)
+ERROR "SUM_SSC: parameter RoutineService_272_Reference is mandatory if IntgrtedSecrtyPeriphrlKeyStrgPresent is TRUE!" :
+    (sscConfigSet.sscDcmReferences.routineService_272_Reference != null)
+;
+
+/* RID 0x03D9: Verify RID 0x03D9 is configured when IVMAS is enabled (mandatory for any number of key slots) */
+context Ssc
+    if (isIVMASupported(this.sscGeneral) == true && isRID03D9Supported(this) == false)
+ERROR "SUM_SSC: RID 0x03D9 is mandatory when InVehicleMessageAuthentictnSupprted is TRUE. RoutineService_3D9_Reference must be configured!" :
+    (sscConfigSet.sscDcmReferences.routineService_3D9_Reference != null)
+;
+
+/* CsmEncryptDataMaxLength parameter must big enough */
+context SscConfigSet
+	if (parent.sscGeneral.sscRID04DBEncryptedDIDRead_Support != true) && (parent.sscGeneral.sscRID04DCEncryptedMemoryRead_Support != true)&&(isSecPSupport(parent.sscGeneral) == true)
+	ERROR "SUM_SSC: parameter csmEncryptDataMaxLength should be at least "+SSC_GetPadded16(sscMessage.size*7) :
+   ( (parent.sscGeneral.sscCsmEncryptParametersCheckEnabled==false) || (SSC_GetPadded16(sscMessage.size*7)<=sscCsmReferences.sscEncryptJobRef.csmJobPrimitiveRef.csmEncrypt.csmEncryptConfig.csmEncryptDataMaxLength) )
+;
+
+context SscConfigSet
+	if (parent.sscGeneral.sscRID04DBEncryptedDIDRead_Support == true) && (parent.sscGeneral.sscRID04DCEncryptedMemoryRead_Support == true)&&(isSecPSupport(parent.sscGeneral) == true)
+	ERROR "SUM_SSC: parameter csmEncryptDataMaxLength should be at least "+getMax(getMax(parent.sscConfigSet.sscDcmReferences.sscRID04DCInfosRef.dcmDspStartRoutine.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.dcmDspRoutineSignalLength.Ssc_RID04DB_04CBMaxOutResponsePad16Bytes(), parent.sscConfigSet.sscDcmReferences.sscRID04DBInfosRef.dcmDspStartRoutine.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.dcmDspRoutineSignalLength.Ssc_RID04DB_04CBMaxOutResponsePad16Bytes()), SSC_GetPadded16(sscMessage.size*7)) :
+	(  (parent.sscGeneral.sscCsmEncryptParametersCheckEnabled==false)
+	|| (  getMax(getMax(parent.sscConfigSet.sscDcmReferences.sscRID04DCInfosRef.  dcmDspStartRoutine.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.dcmDspRoutineSignalLength.Ssc_RID04DB_04CBMaxOutResponsePad16Bytes(),
+	                    parent.sscConfigSet.sscDcmReferences.sscRID04DBInfosRef.dcmDspStartRoutine.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.dcmDspRoutineSignalLength.Ssc_RID04DB_04CBMaxOutResponsePad16Bytes()),
+	             SSC_GetPadded16(sscMessage.size*7)))
+	   <= sscCsmReferences.sscEncryptJobRef.csmJobPrimitiveRef.csmEncrypt.csmEncryptConfig.csmEncryptDataMaxLength
+	)
+;
+
+context SscConfigSet
+	if (parent.sscGeneral.sscRID04DBEncryptedDIDRead_Support == true)&&(isSecPSupport(parent.sscGeneral) == true)
+	ERROR "SUM_SSC: parameter csmEncryptDataMaxLength should be at least "+getMax(parent.sscConfigSet.sscDcmReferences.sscRID04DBInfosRef.dcmDspStartRoutine.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.dcmDspRoutineSignalLength.Ssc_RID04DB_04CBMaxOutResponsePad16Bytes(), SSC_GetPadded16(sscMessage.size*7)) :
+   ((parent.sscGeneral.sscCsmEncryptParametersCheckEnabled==false) || (getMax(parent.sscConfigSet.sscDcmReferences.sscRID04DBInfosRef.dcmDspStartRoutine.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.dcmDspRoutineSignalLength.Ssc_RID04DB_04CBMaxOutResponsePad16Bytes(), SSC_GetPadded16(sscMessage.size*7))) <= sscCsmReferences.sscEncryptJobRef.csmJobPrimitiveRef.csmEncrypt.csmEncryptConfig.csmEncryptDataMaxLength)
+;
+
+context SscConfigSet
+	if (parent.sscGeneral.sscRID04DCEncryptedMemoryRead_Support == true)&&(isSecPSupport(parent.sscGeneral) == true)
+	ERROR "SUM_SSC: parameter csmEncryptDataMaxLength should be at least "+getMax(parent.sscConfigSet.sscDcmReferences.sscRID04DCInfosRef.dcmDspStartRoutine.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.dcmDspRoutineSignalLength.Ssc_RID04DB_04CBMaxOutResponsePad16Bytes(), SSC_GetPadded16(sscMessage.size*7)) :
+   ((parent.sscGeneral.sscCsmEncryptParametersCheckEnabled==false) || (getMax(parent.sscConfigSet.sscDcmReferences.sscRID04DCInfosRef.dcmDspStartRoutine.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.dcmDspRoutineSignalLength.Ssc_RID04DB_04CBMaxOutResponsePad16Bytes(), SSC_GetPadded16(sscMessage.size*7))) <= sscCsmReferences.sscEncryptJobRef.csmJobPrimitiveRef.csmEncrypt.csmEncryptConfig.csmEncryptDataMaxLength)
+;
+
+/* CsmEncryptResultMaxLength parameter must big enough */
+context SscConfigSet
+	if(isSecPSupport(parent.sscGeneral) == true)
+	ERROR "SUM_SSC: parameter CsmEncryptResultMaxLength should be at least "+sscCsmReferences.sscEncryptJobRef.csmJobPrimitiveRef.csmEncrypt.csmEncryptConfig.csmEncryptDataMaxLength :
+   ( (parent.sscGeneral.sscCsmEncryptParametersCheckEnabled==false) || (sscCsmReferences.sscEncryptJobRef.csmJobPrimitiveRef.csmEncrypt.csmEncryptConfig.csmEncryptDataMaxLength<=sscCsmReferences.sscEncryptJobRef.csmJobPrimitiveRef.csmEncrypt.csmEncryptConfig.csmEncryptResultMaxLength ) )
+;
+
+context SscGeneral
+    ERROR "SUM_SSC: SscCntSyncMsgPNStartUPTxRateEndInit shall be greater than SscCntSyncMsgTxDelayInit." :
+    (sscCntSyncMsgPNStartUPTxRateEndInit > sscCntSyncMsgTxDelayInit)
+;
+
+context SscGeneral
+    ERROR "SUM_SSC: SscCntSyncMsgPNStartUPTxRateEndInit shall not be smaller than SscCntSyncMsgPNStartUPTxRateInit." :
+    (sscCntSyncMsgPNStartUPTxRateEndInit >= sscCntSyncMsgPNStartUPTxRateInit)
+;
+
+/* Ensure that the Ipdu comIPduCallout function referenced in SscCounterSyncMsg shall be configured  */
+context SscMessage
+	if(this.sscCounterSyncMsg != null)
+    ERROR "SUM_SSC: The Ipdu ComIPduCallout function referenced in SscCounterSyncMsg must be configured for "+this.shortName+"!" :
+	/* Exception handling if the next condition is not verified */
+	(this.sscCounterSyncMsg.sscCounterIpduRef.comIPduCallout != null)
+;
+
+/* Ensure that the Ipdu comIpduNotificationCallback function referenced in SscCounterSyncMsg shall be configured  */
+context SscMessage
+	if((this.sscMessageType == "TRANSMIT") && (this.sscCounterSyncMsg != null))
+    ERROR "SUM_SSC: The Ipdu comIpduNotificationCallback function referenced in SscCounterSyncMsg must be configured for "+this.shortName+"!" :
+	/* Exception handling if the next condition is not verified */
+	(this.sscCounterSyncMsg.sscCounterIpduRef.comIpduNotificationCallback != null)
+;
+
+/* DID 0xE0B3: Verify the reference to Dcm and the DcmDspDidSignals must configured when sscAPSRKP_Support is enabled*/
+context Ssc
+	if (this.sscGeneral.sscAPSRKP_Support == true)
+    ERROR "SUM_SSC: The DcmDspDidSignals size of the DID E0B3 shall be equal 2 when sscAPSRKP_Support is enabled." :
+    (this.sscConfigSet.sscDcmReferences.did_E0B3_Reference.dcmDspDidSignal.size == 2)
+;
+
+/* DID 0xE0B3: The DcmDspDidByteOffset of DcmDspDidSignals must configure when sscAPSRKP_Support is enabled */
+context Ssc
+	if ((this.sscGeneral.sscAPSRKP_Support == true) && (this.sscConfigSet.sscDcmReferences.did_E0B3_Reference.dcmDspDidSignal.size == 2))
+    ERROR "SUM_SSC: The dcmDspDidByteOffset of DID signal "+this.sscConfigSet.sscDcmReferences.did_E0B3_Reference.dcmDspDidSignal.get(0).shortName+" in DID E0B3 must configure when sscAPSRKP_Support is enabled." :
+    (this.sscConfigSet.sscDcmReferences.did_E0B3_Reference.dcmDspDidSignal.get(0).dcmDspDidByteOffset != null)
+;
+
+/* DID 0xE0B3: The DcmDspDidByteOffset of DcmDspDidSignals must configure when sscAPSRKP_Support is enabled */
+context Ssc
+	if ((this.sscGeneral.sscAPSRKP_Support == true) && (this.sscConfigSet.sscDcmReferences.did_E0B3_Reference.dcmDspDidSignal.size == 2))
+    ERROR "SUM_SSC: The dcmDspDidByteOffset of DID signal "+this.sscConfigSet.sscDcmReferences.did_E0B3_Reference.dcmDspDidSignal.get(1).shortName+" in DID E0B3 must configure when sscAPSRKP_Support is enabled." :
+    (this.sscConfigSet.sscDcmReferences.did_E0B3_Reference.dcmDspDidSignal.get(1).dcmDspDidByteOffset != null)
+;
+
+/* Number of key slot supported if APSRKP in enabled  */
+context Ssc
+	if (this.sscGeneral.sscAPSRKP_Support == true)
+    ERROR "SUM_SSC: Number of key slot supported when sscAPSRKP_Support is enabled should be less than 128." :
+    (this.sscGeneral.sscNumberOfKeySlotsSupported < 128)
+    ;
+
+/* Number of key slot supported if APSRKP in disabled */
+context Ssc
+    if (this.sscGeneral.sscAPSRKP_Support == false)
+    ERROR "SUM_SSC: Number of key slot supported when sscAPSRKP_Support is disabled should be less than 255." :
+    (this.sscGeneral.sscNumberOfKeySlotsSupported < 255)
+;
+
+context Ssc
+	if ((sscGeneral.sscAPSRKP_Support == true) && (sscConfigSet.sscAPSRKP != null))
+ERROR "SUM_SSC: if SscAPSRKP_Support is true, SscE0B4_FSKARecords in SscConfigSet/SscAPSRKP is mandatory!" :
+    (sscConfigSet.sscAPSRKP.sscE0B4_FSKARecords != null)
+;
+
+context Ssc
+	if ((sscGeneral.sscAPSRKP_Support == true) && (sscConfigSet.sscAPSRKP != null))
+ERROR "SUM_SSC: if SscAPSRKP_Support is true, SscE0B4_RIDType in SscConfigSet/SscAPSRKP is mandatory!" :
+    (sscConfigSet.sscAPSRKP.sscE0B4_RIDType != null)
+;
+
+/* check for dcmDspDidDataRef*/
+context Ssc
+    if (this.sscGeneral.sscRID04DBEncryptedDIDRead_Support == true)
+    ERROR "SUM_SSC: dcmDspDidDataRef is null for " + this.eRootContainer.dcm.dcmConfigSet.dcmDsp.dcmDspDid.dcmDspDidSignal.select(e| e.dcmDspDidDataRef == null).shortName:
+    (this.eRootContainer.dcm.dcmConfigSet.dcmDsp.dcmDspDid.dcmDspDidSignal.select(e| e.dcmDspDidDataRef == null).size == 0)
+;
+
+context SscGeneral
+	if (this.sscAddAuthSoftPartSupported == true)
+ERROR "SUM_SSC: If SscAddAuthSoftPartSupported is TRUE, SscNvmAddlAuthFlagBlockRef must be configured:":
+	(this.sscNvmAddlAuthFlagBlockRef != null)
+;
+
+
+/*******************************************************************************************************************************/
+/*                                               Start check for SBAT Info                                                      */
+/*******************************************************************************************************************************/
+
+/* SBAT can not be supported if the SecP is not present. */
+context Ssc
+    if (isSecPSupport(this.sscGeneral) == false)
+    ERROR "SUM_SSC: The parameter IntgrtedSecrtyPeriphrlKeyStrgPresent is set to FALSE and consequently the SBAT is not supported. Please, remove the SscSBAT container.":
+    this.sscConfigSet.sscSBAT == null
+;
+
+/* DCM E0B5 and F0F4 are not present, the SBAT container shall be NULL */
+context Ssc
+    if(Ssc_DID_F0F4_IsConfigured_InDCM(this) == false && Ssc_DID_E0B5_IsConfigured_InDCM(this) == false)
+    ERROR "SUM_SSC: if no DID 0xF0F4 or 0xE0B5 in system, SscSBAT shall be null (not configured)!":
+    this.sscConfigSet.sscSBAT == null
+;
+
+/* DCM E0B5 is present in the DCM, the SBAT container shall NOT be null and the SscSBATTypeSupported shall be V2 */
+context Ssc
+    if(Ssc_DID_E0B5_IsConfigured_InDCM(this) == true)
+    WARNING "SUM_SSC: DID 0xE0B5 present in the system, SscSBAT shall be configured and the SscSBATTypeSupported set to SBAT_V2!":
+    (this.sscConfigSet.sscSBAT != null && isSscSBATV2Support(this.sscGeneral) == true)
+;
+
+/* DCM F0F4 is present in the DCM, the SBAT container shall NOT be null and the SscSBATTypeSupported shall be V1 */
+context Ssc
+    if(Ssc_DID_F0F4_IsConfigured_InDCM(this) == true)
+    WARNING "SUM_SSC: DID 0xF0F4 present in the system, SscSBAT shall be configured and the SscSBATTypeSupported set to SBAT_V1!":
+    (this.sscConfigSet.sscSBAT != null && isSscSBATV1Support(this.sscGeneral) == true)
+;
+
+/* If the SscSBATTypeSupported is V2, E0B5 shall be configured in the system. */
+context Ssc
+    if( this.sscConfigSet.sscSBAT != null && isSscSBATV2Support(this.sscGeneral) )
+    ERROR "SUM_SSC: If the SscBAT container is configured and the sscSBATTypeSupported is set to SBAT_V2, the DID 0xE0B5 shall be present in DCM" :
+    Ssc_DID_E0B5_IsConfigured_InDCM(this) == true
+;
+
+/* If the SscSBATTypeSupported is V1, F0F4 shall be configured in the system. */
+context Ssc
+    if( this.sscConfigSet.sscSBAT != null && isSscSBATV1Support(this.sscGeneral) )
+    ERROR "SUM_SSC: If the SscBAT container is configured and the sscSBATTypeSupported is set to SBAT_V1, the DID 0xF0F4 shall be present in DCM" :
+    Ssc_DID_F0F4_IsConfigured_InDCM(this) == true
+;
+
+/* DID 0xE0B5 must be referenced in Did_SBAT_Reference when SBAT V2 is enabled */
+context Ssc
+    if ((isSscSBATV2Support(this.sscGeneral) == true))
+    ERROR "SUM_SSC: if sscSBATTypeSupported is set to SBAT_V2, DID 0xE0B5 must be referenced in the Did_SBAT_Reference." :
+    Ssc_DID_E0B5_IsReferenced(this)
+;
+
+/* DID 0xF0F4 must be referenced in Did_SBAT_Reference when SBAT V1 is enabled */
+context Ssc
+    if ((isSscSBATV1Support(this.sscGeneral) == true))
+    ERROR "SUM_SSC: if sscSBATTypeSupported is set to SBAT_V1, DID 0xF0F4 must be referenced in the Did_SBAT_Reference." :
+    Ssc_DID_F0F4_IsReferenced(this)
+;
+
+/* SscBootInfoBlockStartAddress SHALL be configured if the SscSBATTypeSupported is configured */
+context Ssc
+    if ((isSscSBATV1orV2Support(this.sscGeneral) == true))
+    ERROR "SUM_SSC: if sscSBATTypeSupported is set to SBAT_V1 or SBAT_V2, SscBootInfoBlockStartAddress parameter shall be configured" :
+    isSscBootInfoBlockStartAddressConfigured(this.sscConfigSet)
+;
+
+context SscGeneral
+	if (isSscSBATV1orV2Support(this) == true && isSscBootInfoBlockStartAddressConfigured(this.parent.sscConfigSet) == true)
+ERROR "Configuration of Boot Info Block memory address is missing or is in wrong format (4 Bytes in hexadecimal notation). Please review the associated sscSBAT/SscBootInfoBlock_StartAddress configuration.":
+	(Ssc_BootInfoBlock_Address(parent.sscConfigSet).matches("0x[0-9a-fA-F]+"))
+;
+
+/* SscSBATAsciiPartNumberPresent SHALL be configured if the SscSBATTypeSupported is configured */
+context Ssc
+    if ((isSscSBATV1orV2Support(this.sscGeneral) == true))
+    ERROR "SUM_SSC: if sscSBATTypeSupported is set to SBAT_V1 or SBAT_V2, SscSBATAsciiPartNumberPresent parameter shall be configured" :
+    isSscSBATAsciiPartNumberPresentConfigured(this.sscConfigSet)
+;
+
+/* sscSBATNumProtectedCalPartitions SHALL be configured if the SscSBATTypeSupported is configured */
+context Ssc
+    if ((isSscSBATV1orV2Support(this.sscGeneral) == true))
+    ERROR "SUM_SSC: if sscSBATTypeSupported is set to SBAT_V1 or SBAT_V2, SscSBATNumProtectedCalPartitions parameter shall be configured" :
+    isSscSBATNumProtectedCalPartitionsConfigured(this.sscConfigSet)
+;
+
+/* sscSBATNumApplicationRegions SHALL be configured if the SscSBATTypeSupported is configured */
+context Ssc
+    if ((isSscSBATV1orV2Support(this.sscGeneral) == true))
+    ERROR "SUM_SSC: if sscSBATTypeSupported is set to SBAT_V1 or SBAT_V2, SscSBATNumApplicationRegions parameter shall be configured" :
+    isSscSBATNumApplicationRegionsConfigured(this.sscConfigSet)
+;
+
+/* sscSBATNumCalibrationRegions SHALL be configured if the SscSBATTypeSupported is configured */
+context Ssc
+    if ((isSscSBATV1orV2Support(this.sscGeneral) == true))
+    ERROR "SUM_SSC: if sscSBATTypeSupported is set to SBAT_V1 or SBAT_V2, SscSBATNumCalibrationRegions parameter shall be configured" :
+    isSscSBATNumCalibrationRegionsConfigured(this.sscConfigSet)
+;
+
+/* If SBAT V1 or V2 is enabled, the SBAT NvM block should be configured */
+context Ssc
+    if(isSscSBATV1orV2Support(this.sscGeneral) == true)
+    ERROR "SUM_SSC: if SscSBATTypeSupported is set to SBAT_V1 or SBAT_V2, the parameter sscNvmSBATBlockRef and NvMRamBlockDataAddress shall be configured." :
+    (Ssc_SBAT_NvMRef(this) != null && Ssc_SBAT_nvMRamBlockDataAddress(this) != null)
+;
+
+context SscGeneral
+	if ((isSscSBATV2Support(this) == true) || (this.sscAddAuthSoftPartSupported == true))
+ERROR "SUM_SSC: if sscSBATTypeSupported is set to SBAT_V2 or SscAddAuthSoftPartSupported is TRUE, SscNvmBOCValidFlagBlockRef and must be configured:":
+	(this.sscNvmBOCValidFlagBlockRef != null)
+;
+
+/* Validate sscNvmSBATBlockRef length if SBAT_V1 is supported */
+context Ssc
+    if ((isSscSBATV1Support(this.sscGeneral) == true))
+ERROR "SUM_SSC: if sscSBATTypeSupported is set to SBAT_V1, nvMNvBlockLength for DID 0xF0F4 must be set to 822." :
+    (this.sscConfigSet.sscSBAT.sscNvmSBATBlockRef.nvMNvBlockLength == 822)
+;
+
+/* Validate sscNvmSBATBlockRef length if SBAT_V2 is supported */
+context Ssc
+    if ((isSscSBATV2Support(this.sscGeneral) == true))
+ERROR "SUM_SSC: if sscSBATTypeSupported is set to SBAT_V2, nvMNvBlockLength for DID 0xE0B5 must be set to 930." :
+    (this.sscConfigSet.sscSBAT.sscNvmSBATBlockRef.nvMNvBlockLength == 930)
+;
+
+/* Validate presence of the SscSBATSignatureValidationJobRef w.r.t. the isSecPSupport(this.sscGeneral). */
+context Ssc
+	if (isSscSBATV1orV2Support(this.sscGeneral) == true)
+ERROR "SUM_SSC: if SscSBATTypeSupported is set to SBAT_V1 or SBAT_V2, SscSBATSignatureValidationJobRef parameter SHALL be referenced." :
+	(this.sscConfigSet.sscSBAT.sscSBATSignatureValidationJobRef != null)
+;
+
+/* Validate presence of CsmKey associated to the SscSBATSignatureValidationJobRef */
+context Ssc
+	if (isSscSBATV1orV2Support(this.sscGeneral) == true)
+ERROR "SUM_SSC: if SscSBATTypeSupported is set to SBAT_V1 or SBAT_V2, a proper CsmKey SHALL be attached to the SscSBATSignatureValidationJobRef." :
+	(this.sscConfigSet.sscSBAT.sscSBATSignatureValidationJobRef.csmJobKeyRef != null)
+;
+
+context SscGeneral
+	if (parent.sscConfigSet.sscSBAT != null)
+ERROR "Configuration of Boot Info Block memory address is missing or is in wrong format (4 Bytes in hexadecimal notation). Please review the associated sscSBAT/SscBootInfoBlock_StartAddress configuration.":
+	((Ssc_BootInfoBlock_Address(parent.sscConfigSet) != null) && (Ssc_BootInfoBlock_Address(parent.sscConfigSet).matches("0x[0-9a-fA-F]+")) && (Ssc_BootInfoBlock_Address(parent.sscConfigSet).toString().length == 10 ))
+
+;
+
+
+/* If SBAT V2 or SBAT V1 is enabled, the KEY NBID NvM block should be configured */
+context SscGeneral
+	if ((parent.sscConfigSet.sscSBAT != null) && (true == isSecPSupport(parent.sscGeneral)))
+    ERROR "SUM_SSC: The parameter sscNvmKeyNBIDBlockRef and NvMRamBlockDataAddress of this Block shall be configured." :
+    (parent.sscConfigSet.sscSBAT.sscNvmKeyNBIDBlockRef != null && parent.sscConfigSet.sscSBAT.sscNvmKeyNBIDBlockRef.nvMRamBlockDataAddress!= null)
+;
+
+
+
+context SscGeneral
+	if ((this.parent.sscConfigSet.sscSBAT !=null) && (isSscSBATV2Support(this)!= false))
+ERROR "SUM_SSC: If sscSBATV2 is supported then the parameter SscNvmSBIBOCntrBlockRef cannot be NULL. Ensure that the NvMRamBlockDataAddress of the referenced NvMBlockDescriptor is not NULL." :
+	(this.sscNvmSBIBOCntrBlockRef != null) && (this.sscNvmSBIBOCntrBlockRef.nvMRamBlockDataAddress != null)
+;
+
+context SscGeneral
+	if ((this.parent.sscConfigSet.sscSBAT !=null) && (isSscSBATV2Support(this)!= false))
+ERROR "SUM_SSC: If sscSBATV2 is supported then the parameter SscNvmBOCValidFlagBlockRef cannot be NULL. Ensure that the NvMRamBlockDataAddress of the referenced NvMBlockDescriptor is not NULL." :
+	(this.sscNvmBOCValidFlagBlockRef != null) && (this.sscNvmBOCValidFlagBlockRef.nvMRamBlockDataAddress != null)
+;
+
+context SscConfigSet
+	if ((this.sscSBAT !=null) && (isSscSBATV2Support(this.parent.sscGeneral)!= false))
+ERROR "SUM_SSC: If sscSBATV2 is supported, the parameter SscNvmSBIStoreCountBlockRef cannot be NULL. Ensure that the NvMRamBlockDataAddress of the referenced NvMBlockDescriptor is not NULL." :
+	(this.sscSBAT.sscNvmSBIStoreCountBlockRef != null) && (this.sscSBAT.sscNvmSBIStoreCountBlockRef.nvMRamBlockDataAddress != null)
+;
+
+context SscConfigSet
+	if ((this.sscSBAT !=null) && (isSscSBATV2Support(this.parent.sscGeneral)!= false))
+ERROR "SUM_SSC: If sscSBATV2 is supported, the parameter SscNvmSBIIgnitionCountBlockRef cannot be NULL. Ensure that the NvMRamBlockDataAddress of the referenced NvMBlockDescriptor is not NULL." :
+	(this.sscSBAT.sscNvmSBIIgnitionCountBlockRef != null) && (this.sscSBAT.sscNvmSBIIgnitionCountBlockRef.nvMRamBlockDataAddress != null)
+;
+
+context SscConfigSet
+	if ((this.sscSBAT !=null) && (isSscSBATV2Support(this.parent.sscGeneral)!= false))
+ERROR "SUM_SSC: If sscSBATV2 is supported, the parameter SscNvmSBINewSBATBlockRef cannot be NULL. Ensure that the NvMRamBlockDataAddress of the referenced NvMBlockDescriptor is not NULL." :
+	(this.sscSBAT.sscNvmSBINewSBATBlockRef != null) && (this.sscSBAT.sscNvmSBINewSBATBlockRef.nvMRamBlockDataAddress != null)
+;
+
+/* SscSecureBootSupported SHALL be configured if the SscSBATTypeSupported is configured */
+context SscConfigSet
+	if (this.sscSBAT !=null)
+ERROR "SUM_SSC: SscSecureBootSupported is a mandatory parameter!" :
+	isSscSecureBootSupportConfigured(this)
+;
+
+/* did_E0C6_Reference SHALL be configured if SscSecureBootSupported is TRUE */
+context SscConfigSet
+	if (isSscSecureBootSupport(this) == true)
+ERROR "SUM_SSC: if SscSecureBootSupported is true, did_E0C6_Reference is mandatory!" :
+	(this.sscDcmReferences.did_E0C6_Reference != null)
+;
+
+context SscConfigSet
+	if ((this.sscSBAT !=null) && (isSscSBATV2Support(this.parent.sscGeneral)!= false) && (isSscSecureBootSupport(this) == false))
+ERROR "SUM_SSC: If sscSBATV2 is supported, the parameter sscNvmAppNBIDBlockRef cannot be NULL. Ensure that the NvMRamBlockDataAddress of the referenced NvMBlockDescriptor is not NULL." :
+	 (this.sscSBAT.sscNvmAppNBIDBlockRef != null) && (this.sscSBAT.sscNvmAppNBIDBlockRef.nvMRamBlockDataAddress != null)
+;
+
+
+context SscGeneral
+	if ((this.parent.sscConfigSet.sscSBAT !=null) && (this.sscNvmEcuIDBlockRef != null))
+ERROR "SUM_SSC: The parameter SscNvmEcuIDBlockRef is configured. Ensure that the NvMRamBlockDataAddress of the referenced NvMBlockDescriptor is not NULL." :
+	(this.sscNvmEcuIDBlockRef.nvMRamBlockDataAddress != null)
+;
+
+/* SscNvmAppNBIDBlockRef SHALL be configured if the SBAT V2 is configured */
+context SscConfigSet
+	if ((this.sscSBAT !=null) && (isSscSBATV2Support(this.parent.sscGeneral)!= false) && (isSscSecureBootSupport(this) == false))
+ERROR "SUM_SSC: If sscSBATV2 is supported and SecureBoot is not supported, the parameter SscNvmAppNBIDBlockRef cannot be NULL." :
+	(this.sscSBAT.sscNvmAppNBIDBlockRef != null)
+;
+/* Finish check for SBAT Info*/
+
+/* SscNvmRMECBlockRef must be configured if WhitelistedRange is supported (RMEC existence)
+*/
+context SscGeneral
+    if (isSsc_WhitelistedRangeExisting(this.parent.sscConfigSet))
+ERROR "SUM_SSC: SscNvmRMECBlockRef must be configured if WhitelistedRange is supported!" :
+    (this.sscNvmRMECBlockRef != null)
+;
+
+/* The NvMRamBlockDataAddress of SscNvmRMECBlockRef must be configured
+   if WhitelistedRange is supported (RMEC existence) */
+context SscGeneral
+    if (isSsc_WhitelistedRangeExisting(this.parent.sscConfigSet) && this.sscNvmRMECBlockRef != null)
+ERROR "SUM_SSC: The NvMRamBlockDataAddress of SscNvmRMECBlockRef must be configured if WhitelistedRange is supported!" :
+    (this.sscNvmRMECBlockRef.nvMRamBlockDataAddress != null)
+;
+
+/* The did_E010_Reference must be configured if WhitelistedRange is supported (RMEC existence) */
+context SscGeneral
+    if (isSsc_WhitelistedRangeExisting(this.parent.sscConfigSet))
+ERROR "SUM_SSC: did_E010_Reference must be configured if WhitelistedRange is supported!" :
+    (parent.sscConfigSet.sscDcmReferences.did_E010_Reference != null)
+;
+
+/* NOTE: ASYNC mechanism has been configured for SBAT */
+context Ssc
+    if (this.sscConfigSet.sscSBAT != null)
+ERROR "To handling the WriteBlock operation into NvM module, the SBAT DID need config USE_DATA_ASYNCH_CLIENT_SERVER mechanism " :
+    (this.sscConfigSet.sscSBAT.did_SBAT_Reference.dcmDspDidSignal.get(0).dcmDspDidDataRef.dcmDspDataUsePort == "USE_DATA_ASYNCH_CLIENT_SERVER")
+;
+
+/* RID 0x03D9: if RID is configured then IVMAS shall be supported */
+context Ssc
+    if (sscConfigSet.sscDcmReferences.routineService_3D9_Reference != null)
+ERROR "SUM_SSC: RoutineService_3D9_Reference configured but inVehicleMessageAuthentictnSupprted is FALSE. RID 0x03D9 requires IVMAS support!" :
+    (isIVMASupported(this.sscGeneral) == true)
+;
+
+/* RID 0x03D9: if IVMAS is NOT supported then RID shall NOT be configured */
+context Ssc
+    if (isIVMASupported(this.sscGeneral) == false)
+ERROR "SUM_SSC: ECU does not support IVMAS, RoutineService_3D9_Reference shall NOT be configured!" :
+    (sscConfigSet.sscDcmReferences.routineService_3D9_Reference == null)
+;
+
+/* Validation: ComGroupSignal cannot be used for service-based communication with VehicleRegion
+ * Service-based communication requires ComSignal (not ComGroupSignal) with UINT8_N type */
+context SscConfigSet
+	if(this.sscAPSRKP != null && this.sscAPSRKP.sscVehicleRegionMessage != null && this.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef != null &&
+	   this.sscAPSRKP.sscVehicleRegionMessage.ssc_ServiceBased_VehicleRegion_Ref != null &&
+	   this.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef.metaType.toString().contains("ComGroupSignal"))
+	ERROR "Parameter ssc_VehicleRegion_SignalRef: ComGroupSignal cannot be used for service-based communication. Service-based communication requires a ComSignal (not ComGroupSignal) with UINT8_N type. Please reference a ComSignal or remove ssc_ServiceBased_VehicleRegion_Ref.":
+	false
+;
+
+/* Validation: ssc_ServiceBased_VehicleRegion_Ref must NOT be configured for non-service-based signals
+ * Service-based reference is only valid when signal type is UINT8_N */
+context SscConfigSet
+	if(this.sscAPSRKP != null && this.sscAPSRKP.sscVehicleRegionMessage != null && this.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef != null &&
+		!this.Ssc_IsVehicleRegionServiceBased())
+	ERROR "Parameter ssc_ServiceBased_VehicleRegion_Ref must NOT be configured when VehicleRegion signal is not service-based. This reference is only valid for service-based communication.":
+	(this.sscAPSRKP.sscVehicleRegionMessage.ssc_ServiceBased_VehicleRegion_Ref == null)
+;
+
+/* Validation: VehicleRegion signal must use UINT8 type when not service-based
+ * Standard signal types for signal-based communication (ComSignal or ComGroupSignal without service-based reference) */
+context SscConfigSet
+	if(this.sscAPSRKP != null && this.sscAPSRKP.sscVehicleRegionMessage != null && this.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef != null &&
+	   !this.Ssc_IsVehicleRegionServiceBased())
+	ERROR "Parameter ssc_VehicleRegion_SignalRef: Invalid ComSignalType for signal-based communication. Expected UINT8 (for ComSignal or ComGroupSignal), but got '" +
+	      this.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef.comSignalType + "'. If you want to use UINT8_N, configure ssc_ServiceBased_VehicleRegion_Ref with a ComSignal reference for service-based communication.":
+	(this.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef.comSignalType == "UINT8")
+;
+
+/* Validation: VehicleRegion signal must use UINT8_N type when service-based
+ * Service-based communication requires variable-length array type for proper data serialization */
+context SscConfigSet
+	if(this.sscAPSRKP != null && this.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef != null &&
+	   this.Ssc_IsVehicleRegionServiceBased() &&
+	   !this.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef.metaType.toString().contains("ComGroupSignal"))
+	ERROR "Parameter ssc_VehicleRegion_SignalRef: Invalid ComSignalType for service-based vehicle region signal. Expected UINT8_N, but got '" +
+	      this.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef.comSignalType + "'.":
+	(this.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef.comSignalType == "UINT8_N")
+;
+
+
+/* Validation: When service-based VehicleRegion is configured, data type mapping set must also be configured
+ * Service-based communication requires proper data type transformation mappings */
+context SscConfigSet
+	if (this.sscAPSRKP != null && this.sscAPSRKP.sscVehicleRegionMessage != null && this.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef != null && this.sscAPSRKP.sscVehicleRegionMessage.ssc_ServiceBased_VehicleRegion_Ref != null)
+	ERROR "SSC: ssc_ServiceBased_VehicleRegion_DataTypeMappingSet must be configured when ssc_ServiceBased_VehicleRegion_Ref is set." :
+	(this.sscAPSRKP.sscVehicleRegionMessage.ssc_ServiceBased_VehicleRegion_DataTypeMappingSet != null && this.sscAPSRKP.sscVehicleRegionMessage.ssc_ServiceBased_VehicleRegion_DataTypeMappingSet.size > 0)
+;
+
+/* RID 0x0200: if IVMAS is NOT supported then RID shall NOT be configured */
+context Ssc
+    if (isIVMASupported(this.sscGeneral) == false)
+ERROR "SUM_SSC: ECU does not support IVMAS, RoutineService_200_Reference shall NOT be configured!" :
+    (sscConfigSet.sscDcmReferences.routineService_200_Reference == null)
+;

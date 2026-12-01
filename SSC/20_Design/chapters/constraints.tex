@@ -1,0 +1,82 @@
+\chapter{Architecture Constraints}
+
+\section{Environment}
+
+\input{generated/tables/tools.tex}
+
+\section{Layers Definition}
+\label{sec:LayersDef}
+As per GM specification \textbf{[R1]}, the applied system architecture is based on AUTOSAR v4.0.3. For detailed information on it, refer to Autosar.org website. Figure~\ref{fig:layers} shows the layers involved with SUM_SSC.
+
+\begin{center}
+    \begin{figure}[htp]
+	\centering
+	\includegraphics[scale=.7]{images/layers.png}
+	\caption{Layers involved with SUM_SSC}
+	\label{fig:layers}
+	\end{figure}
+\end{center}
+
+\section{Generic component interface}
+\label{sec:GenericComponentInterfaces}
+
+The SUM\_SSC module has many AUTOSAR interfaces to other SUMs, application software components, as well as BSW modules. Many of these interfaces depend on user configuration. 
+Figures~\ref{fig:interfaces1}, \ref{fig:interfaces2} and \ref{fig:interfaces3} are from \textbf{[R1]} and give an overview of the component interfaces according to each SUM_SSC functionality.
+{
+    \begin{figure}[htp]
+	\includegraphics[width=\textwidth]{images/interfaces1}
+	\caption{Example of SUM\_SSC Transmission of an Authenticated Message}
+	\label{fig:interfaces1}
+	\end{figure}
+    \begin{figure}[htp]
+	\centering
+	\includegraphics[scale=.7]{images/interfaces2}
+	\caption{SUM\_SSC interfaces for ECU Unlock.}
+	\label{fig:interfaces2}
+	\end{figure}
+	\begin{figure}[htp]
+	\centering
+	\includegraphics[scale=.7]{images/interfaces3}
+	\caption{SUM\_SSC interfaces for Key Provisioning.}
+	\label{fig:interfaces3}
+	\end{figure}
+}
+
+
+\RequirementTag{SDD_SSC}{565}
+
+Section 7.6 of \textbf{[R1]} contains the list of AUTOSAR ports the SSC shall implement. As the list of ports required by SSC is long, the information is not repeated here. 
+The table in Appendix B shows the runnable to port mapping.
+
+\Satisfies{SRS_SSC 095} \Satisfies{SRS_SSC 096} \Satisfies{SRS_SSC 099}
+
+\subsection{Interface with Csm}
+\label{subsec:interface}
+
+\RequirementTag{SDD_SSC}{568}
+
+In case the target ECU have a dedicated HW device (also called HSM), SUM\_SSC implements the following interfaces with AUTOSAR Csm v4.3:
+
+\input{generated/tables/port_interfaces_csm.tex}
+
+SUM_SSC uses the references provided in the \textit{SscConfigSet/SscCsmReferences} container and in the \textit{SscConfigSet/SscMessage/SscCsmJobRef} parameter to extract the <CsmJobPrimitiveName> and <Cs mJobKeyName> necessary for the correct port interface generation.
+
+\Satisfies{SRS_SSC 1028}
+
+\subsection{Interface with Cal}
+In case the target ECU does not have a HSM and relies on a SW library such as the AUTOSAR Cal, SUM\_SSC implements the following interfaces:
+
+\input{generated/tables/port_interfaces_cal.tex}
+
+\subsection{Interface with GHSM}
+\label{subsec:GHSMinterface}
+In the case that GHSM needs to be integrated to support SBAT (V1 or V2) Part B which is enabled when SecureBoot is supported as well, or bulk SHE key load operations for enhanced key provisioning, SUM_SSC implements the following interfaces:
+
+\input{generated/tables/port_interfaces_GHSM.tex}
+
+\section{Other Constraints}
+\begin{itemize}
+\item It is assumed that the ECU initialization sequence is designed such that the Security Stack (i.e. Csm, Cry) is initialized and available prior to SUM_SSC being initialized.
+\item The SSC currently assumes that every protected message has a Counter Sync message. This means the SSC does NOT support the case where the entire anti-replay counter is embedded in the message. 
+\end{itemize}
+

@@ -1,0 +1,3337 @@
+\chapter{Runtime View (Dynamic View)}\label{ch:dynamicview}
+
+
+\section{System initialization}\label{sec:systeminitialization}
+
+\RequirementTag{SDD_SSC}{300}
+
+The initialization of SUM\_SSC is implemented by the function \textbf{Ssc\_Main\_Init()}: 
+it sets EIRV\_ExecutionState to SSC\_INIT\_MODE, loads all the necessary NvM items, asks the SecOC to set default pattern to TRUE for all 64-bit authoritative counters (note that the default pattern is called at startup for any message that does not have truncated freshness) and initializes all the sub-components data structures and state machines.
+
+\Satisfies{SRS_SSC 328} \Satisfies{SRS_SSC 002}
+
+\RequirementTag{SDD_SSC}{301}
+
+Ssc_Main_Init() is made public through the header \textit{SUM_Ssc.h} because the ECU integrator shall include Ssc_Main_ Init() in a BswM action list during ECU startup after Rte_Start() and before any other SUM_SSC API is invoked.
+
+\Satisfies{SRS_SSC 001}
+
+\RequirementTag{SDD_SSC}{302}
+
+If required by the project, the ECU integrator can set the configuration parameter \textit{SscGenerateInitRunnable} to True along with configuring \textit{SscInitFuncPeriodicity} in order to obtain the initialization function encapsulated into a periodic runnable, i.e. \textbf{Runnable_Ssc_Init}. This has been defined as a periodic runnable because some RTEs do not yet support the INIT_EVENT specified in AUTOSAR 4.1.1. As such, the user should ensure this runnable is only called once immediately after Rte_Start and before any other SUM_SSC API is invoked.
+
+\Satisfies{SRS_SSC 001}
+
+\input{generated/tables/Runnable_Ssc_Init.tex}
+
+\section{Mode Management}
+
+\RequirementTag{SDD_SSC}{563}
+
+Runnable_Ssc_Main is responsible for marshalling all other sub-components with the correct operating mode of the system. The defined modes at this time are:
+
+\begin{itemize}
+\item SSC_INIT_MODE
+\item SSC_RUN_MODE
+\item SSC_SHUTDOWN_REQUEST_MODE
+\item SSC_SHUTDOWN_MODE
+\end{itemize}
+
+The SSC module will rely on the underlying NVM manager to read and write from NVM. As soon as a write operation is invoked, the SSC assumes the NVM manager will prevent premature shutdown.
+
+\input{generated/tables/Runnable_Ssc_Main.tex}
+
+Diagram~\ref{diagram:generated/diagrams/sscmainmodemanagement} shows the basic context. Once the system initialization completes, Runnable_Ssc_Main processes the PermitExecution status and writes the Execution Mode to Inter-Runnable Variable EIRV_ExecutionState that the other sub-components can use to determine the operating state.
+\UMLDiagramModified{generated/diagrams/sscmainmodemanagement}{Mode management overview of Runnable\_Ssc\_Main.}{.9}
+
+\Satisfies{SRS_SSC 012} \Satisfies{SRS_SSC 013} \Satisfies{SRS_SSC 014} \Satisfies{SRS_SSC 018}
+
+\subsubsection{Ssc_Main()}
+This function is called by Runnable_Ssc_Main.
+
+\input{generated/tables/Ssc_Main.tex}
+
+The main function will access the PermitExecution status to find out if the SSC should start execution of its functionalities. 
+Diagram~\ref{diagram:generated/diagrams/sscmainstatediagram} shows the execution state logic.
+\UMLDiagramModified{generated/diagrams/sscmainstatediagram}{State diagram of Ssc\_Main().}{.7}
+
+
+\RequirementTag{SDD_SSC}{304}
+
+Upon shutdown request (ECU Reset request), all active and authoritative counters, along with the NVM status word, will be written to NVM. When all NVM write activities are completed, the state will be moved to Shutdown Mode and the Shutdown Permission port will be set to Shutdown Permitted.
+
+NOTE: in the GM design, the SSC module shall always request Shutdown if an NVM write operation is not in progress. The SSC provides the “ShutdownHook” functions to the application to indicate that all counters and the shutdown status should be stored to NVM.
+
+\Satisfies{SRS_SSC 014} \Satisfies{SRS_SSC 015} \Satisfies{SRS_SSC 032} \Satisfies{SRS_SSC 292} \Satisfies{SRS_SSC 296}
+
+\section{NVM Handling}
+SUM_SSC relies on the AUTOSAR NvM module to manage some NvM blocks necessary for the provided functionalities. The list of NvM blocks with the required parameter values is the following.
+
+\RequirementTag{SDD_SSC}{303}
+
+\textbf{NvmCountersBlock}: If \textit{IntgrtedSecrtyPeriphrlKeyStrgPresent == true} and \textit{InVehicleMessageAuthentictnSupprted == true}, one block of size (8-byte * total Tx and Rx authenticated messages) with Read/Write access for storing the Authoritative and Active Counters.
+
+\Satisfies{SRS_SSC 031}
+
+\RequirementTag{SDD_SSC}{305}
+
+\textbf{NvmShutdownStateBlock}: If \textit{IntgrtedSecrtyPeriphrlKeyStrgPresent == true} and \textit{InVehicleMessageAuthentictn Supprted == true}, one 4-byte block with Read/Write access for storing the Shutdown Status, which is used to detect if the counters stored in NVM were a result of a successful shutdown.
+
+\RequirementTag{SDD_SSC}{306}
+
+\textbf{NvmECU_Provision_State_Flag}: If \textit{IntgrtedSecrtyPeriphrlKeyStrgPresent == true} and \textit{InVehicleMessageAuthentictnSupprted == true}, a 1-byte block with Read/Write access for storing the EKPSF.
+
+\RequirementTag{SDD_SSC}{307}
+
+\textbf{NvmKey_Slot_Provision_State_Flag}: If \textit{IntgrtedSecrtyPeriphrlKeyStrgPresent == true} and \textit{InVehicleMessageAuthentictnSupprted == true}, a 32-byte block with Read/Write access for storing the KSPS Flags.
+
+\Satisfies{SRS_SSC 528}
+
+\RequirementTag{SDD_SSC}{309}
+
+\textbf{NvmEcuIDBlock}: If \textit{SscNvmEcuIDBlockRef} != null, a 16-byte block with Read access to retrieve the ECU_ID.
+
+\Satisfies{SRS_SSC 279}
+
+\RequirementTag{SDD_SSC}{310}
+
+\textbf{NvmInitialReflashFlag}: A 1-byte block with Read access to retrieve the InitialReflashFlag (see Section~\ref{sec:initialreflashflag}).
+
+\Satisfies{SRS_SSC 193}
+
+\RequirementTag{SDD_SSC}{311}
+
+\textbf{NvmInitialSecurityLevelPassed}: A 1-byte block with Read/Write access for storing the InitialSecurityAccessLevelPassed (see Section~\ref{sec:initialsecurityaccess}).
+
+\Satisfies{SRS_SSC 207}
+
+\RequirementTag{SDD_SSC}{312}
+
+SUM_SSC keeps track of the last NvM request status using a \textit{Std_ReturnType} byte for each of the following blocks: NvmCountersBlock, NvmECU_Provision_State_Flag, and NvmKey_Slot_Provision_State_Flag.
+
+\RequirementTag{SDD_SSC}{313}
+
+SUM_SSC assumes that the user will configure RAM blocks that will contain the relevant data for the particular block. SUM_SSC assumes also that an NvmService port interface is connected for each NvM block in order to call the NvM Services GetErrorStatus, SetRamBlockStatus, and WriteBlock through the RTE.
+
+SUM_SSC manages three main operations: (i) NVM reading at initialization, (ii) NVM writing at runtime, and (iii) NVM writing at shutdown.
+
+\Satisfies{SRS_SSC 014} \Satisfies{SRS_SSC 015}
+
+\subsection{NVM Reading at Initialization}
+
+\RequirementTag{SDD_SSC}{314}
+
+SUM_SSC assumes that at initialization all the RAM blocks contain the last saved value in NVM. The ECU integrator shall guarantee this by configuring all the RAM blocks with the \textit{NvMSelectBlockForReadAll} parameter set to true. In this way, the function NvM_ReadAll copies the last saved value in NVM to the RAM block before SUM_SSC is initialized. If during the startup process an error in a block is detected, the NvM or other user code shall ensure the last known good value be placed into the RAM blocks.
+
+\RequirementTag{SDD_SSC}{315}
+
+The initialization sequence is shown in Diagram~\ref{diagram:generated/diagrams/activitydiagramnvmstartup}
+\UMLDiagramModified{generated/diagrams/activitydiagramnvmstartup}{Activity Diagram of the NVM Startup Procedure.}{1}
+
+\RequirementTag{SDD_SSC}{316}
+
+The value stored in the NvM blocks NvmEcuIDBlock (if configured), NvmInitialReflashFlag, NvmInitialSecurityLevelPassed are read from the related RAM block whenever required by the ECU Unlock functionality.
+
+\Satisfies{SRS_SSC 279} \Satisfies{SRS_SSC 193} \Satisfies{SRS_SSC 207}
+
+\RequirementTag{SDD_SSC}{317}
+
+SUM\_SSC initializes all the last NvM request result bytes to E\_OK.
+
+\subsection{NVM Writing at Runtime}
+
+At runtime, SUM_SSC requests NVM writing in two circumstances: every 1 hour of continuous operating time for saving the Authoritative and Active Counters and because of specific diagnostic operations.
+
+\RequirementTag{SDD_SSC}{318}
+
+The Runnable_Ssc_Main manages an internal timer that is reset to the default value of 1 hour at each expiration.
+
+When the 1 hour timer expires, if the last request result for the given counter NVM block is E_PENDING, SUM_SSC shall call the NvM_GetErrorStatus API to update the last request result.
+
+When the 1 hour timer expires, if the updated last request result for a counter is still E_PENDING, SUM_SSC shall skip the NVM writing as the counter value in NVM is already under update due to another operation.
+
+When the 1 hour timer expires, if the NvM_WriteBlock request for a counter is not accepted, SUM_SSC shall skip the NVM writing and notify the user application through Ssc_ErrorHook.
+
+The specific diagnostic operations causing SUM_SSC to request NVM writing are the following:
+
+\begin{itemize}
+\item A DID 0xF080 WriteData operation changing the EKPSF from 1 to 0 and the KSPS Flags from 1 to 0, only when the EKPSF is 1;
+	 \\NOTE: If an NVM write failure occurs, the EKPSF and KSPS values are reset.
+\item A successful key provisioning through RIDs 0x0200 or 0x0272 resets to 1 the Authoritative Counter of the Tx authenticated message(s) associated to the provisioned key slot;
+\item A successful key provisioning through RIDs 0x0200 or 0x0272 resets to 0 the Active Counter of the Rx authenticated message(s) associated to the provisioned key slot;
+\item A successful key provisioning through RID 0x0200 sets to 1 the KSPS Flag that was previously at 0;
+\item A successful key provisioning through RID 0x0200 sets to 1 the EKPSF that was previously at 0 if all the KSPS flags have been set.
+\end{itemize}
+
+\RequirementTag{SDD_SSC}{319}
+
+When one of the value change listed above occurs, SUM_SSC shall update the related NVM block in the context of the diagnostic operation, i.e. SUM_SSC shall return the control to Dcm if every NVM writing is completed successfully or any NVM writing fails.
+
+When one of the value change listed above occurs, if the last request result for the given NVM block is E_PENDING, SUM_SSC shall call the NvM_GetErrorStatus API to update the last request result.
+
+If the updated last request result is still E_PENDING, SUM_SSC shall cancel the NVM writing   and return an error to the diagnostic operation.
+
+\RequirementTag{SDD_SSC}{321}
+
+If the updated last request result is different from E_PENDING, SUM_SSC shall check the battery voltage notified by SUSD in order to perform a successful NVM write, via NvM_WriteBlock API, of the new value into the RAM block.
+
+\RequirementTag{SDD_SSC}{322}
+
+If the NvM_WriteBlock request is accepted, SUM_SSC shall set the last request result to E_PENDING and wait at least one execution cycle to update the NvM request status.
+
+\RequirementTag{SDD_SSC}{323}
+
+If the NvM_WriteBlock request is not accepted, SUM_SSC shall cancel the NVM writing, notify the user application through Ssc_ErrorHook, and return an error to the diagnostic operation.
+
+\RequirementTag{SDD_SSC}{324}
+
+On the next execution cycle after NvM_WriteBlock request is accepted, SUM_SSC shall call the NvM_GetErrorStatus API to get the NVM write request result.
+
+\RequirementTag{SDD_SSC}{325}
+
+If the NvM_GetErrorStatus call fails, SUM_SSC shall notify the user application through Ssc_ErrorHook and set the last request result to E_NOT_OK.
+
+\RequirementTag{SDD_SSC}{326}
+
+If the NvM_GetErrorStatus call succeeds and the request result is NVM_REQ_OK, the NVM block has been updated successfully so SUM_SSC shall set the last request result to E_OK.
+
+\RequirementTag{SDD_SSC}{327}
+
+If the NvM_GetErrorStatus call succeeds and the request result is NVM_REQ_PENDING, SUM_SSC shall set the last request result to E_PENDING and call again NvM_GetErrorStatus on the next execution cycle.
+
+\RequirementTag{SDD_SSC}{328}
+
+If the NvM_GetErrorStatus call succeeds and the request result is neither NVM_REQ_OK, nor NVM_REQ_PENDING, SUM_SSC shall notify the user application through Ssc_ErrorHook and set the last request result to E_NOT_OK.
+
+\RequirementTag{SDD_SSC}{329}
+
+When required by the ECU Unlock functionality, SUM_SSC writes a new value into the NvmInitialReflashFlag by first updating the associated RAM block and then by calling the NvM_WriteBlock service through the related RTE API.
+
+\Satisfies{SRS_SSC 193}
+
+\RequirementTag{SDD_SSC}{330}
+
+When required by the ECU Unlock functionality, SUM_SSC writes a new value into the NvmInitialSecurityLevelPassed by first updating the associated RAM block and then by calling the NvM_WriteBlock service through the related RTE API.
+
+\Satisfies{SRS_SSC 207}
+
+\subsection{NVM Writing at Shutdown}
+\label{subsec:NVM Writing at Shutdown}
+
+\RequirementTag{SDD_SSC}{331}
+
+SUM_SSC assumes that by marking the RAM blocks as changed, the function NvM_WriteAll commits the current RAM block values to NVM. The ECU integrator shall guarantee this by configuring all the RAM blocks with the \textit{NvMSelectBlockForWriteAll} parameter set to true.
+
+\Satisfies{SRS_SSC 107}
+
+\RequirementTag{SDD_SSC}{333}
+
+Additionally, the user software must call the ShutdownHook function \textbf{Ssc_Main_ShutdownHook_ Write_ShutdownStatus} during their shutdown procedure.
+
+\Satisfies{SRS_SSC 107}
+
+\RequirementTag{SDD_SSC}{335}
+
+\input{generated/tables/Ssc_Main_ShutdownHook.tex}
+
+To improve the robustness and data consistency of the system, SUM_SSC provides an additional ShutdownHook for storing the Key Slot Provision State Flags at shutdown:
+
+\Satisfies{SRS_SSC 107}
+
+\RequirementTag{SDD_SSC}{336}
+
+\input{generated/tables/Ssc_Main_ShutdownHook2.tex}
+
+\Satisfies{SRS_SSC 107}
+
+\section{Freshness Value Manager (FVM)}
+\label{sec:SSC_FVM}
+
+SUM\_SSC implements the Freshness Value Manager (FVM) that interacts with AUTOSAR SecOC for supporting MAC Generation and Verification for message authentication.
+
+\RequirementTag{SDD_SSC}{527}
+
+The FVM implements a unique unsigned 64-bit counter for each secured message entry configured. The value of these counters are locally updated according to the message type by means of the arrays 
+Ssc\_Rxc\_ActiveCounter and Ssc\_Txc\_AuthoritativeCounter. The associated Freshness Values ID (FVID) is extracted from the SecOC configuration and used for providing the counter values to SecOC when 
+required through specific APIs. A FVID is 5-bytes long, while a Freshness Value (FV) or anti-replay counter is 8-bytes long; both are encoded in Big Endian.
+
+\Satisfies{SRS_SSC 306} \Satisfies{SRS_SSC 326} \Satisfies{SRS_SSC 874} \Satisfies{SRS_SSC 875} \\
+
+\RequirementTag{SDD_SSC}{528}
+
+The non-volatile memory address for storing the authoritative and active counters is configurable in SscGeneral container. SUM\_SSC uses one NvM memory block for storing all the ECU messages anti-replay counters.
+
+\Satisfies{SRS_SSC 307} \Satisfies{SRS_SSC 330}\Satisfies{SRS_SSC 107}
+
+Each ECU has all the FVs of the secure PDUs managed by that ECU, according to the Multi FV Management Master Method.
+For the PDUs in TX, the related FV starts at 1 and is reset at 1 when the associated key is re-provisioned.
+For the PDUs in RX, the related FV starts at 0 and is reset at 0 when the associated key is re-provisioned.
+
+\RequirementTag{SDD_SSC}{536}
+
+The MSB of the FVID identifies the network of the PDU:
+\begin{itemize}
+	\item 0x01, CAN and Gated
+	\item 0x02, CAN with 29-bit Frame ID
+	\item 0x03, FlexRay
+	\item 0x04, Ethernet Only
+	\item 0x05, GM UC PubSub/RPC
+	\item 0x06, SOME/IP SD and non-SD (Native and Protobuf).
+\end{itemize}
+In case of a Non-SOME/IP network (MSB between 0x01 and 0x05), the remaining 4 bytes store the ID of the FV.
+
+In case of a SOME/IP network, bytes 3 and 4 store the Key Serial Number (KSN) of the PDU, byte 1 and byte 2 are padded as 0x00 to fulfill 5 bytes.
+
+\begin{center}
+    \begin{figure}[htp]
+	\centering
+	\includegraphics[scale=.5]{images/FV_ID_Format.png}
+	\caption{Format of the Freshness Value IDs}
+	\label{fig:layers}
+	\end{figure}
+\end{center}
+
+\Satisfies{SRS_SSC 906}
+
+\RequirementTag{SDD_SSC}{529}
+
+The lenght of the anti-replay counter included in the message payload is configurable through a configuration parameter implemented per each message.
+
+\Satisfies{SRS_SSC 301}
+
+The Authoritative and Active counters are managed within the Ssc\_counters.c file.
+
+\RequirementTag{SDD_SSC}{013}
+
+The GM specification states that counters should be related to messages using the counter message id from the calibration table. This would require run-time checks.  The current design of the SSC instead relates the counter to the message by using a reference in the EcucValue file. This is much safer and fool proof.
+
+\Satisfies{SRS_SSC 410}
+
+The existing SSC design does not support this case. The SSC shall generate a compile error in this case.
+
+\RequirementTag{SDD_SSC}{554}
+
+Each transmitter shall use a separate freshness counter for each static communication/signal-based (Non-SOME/IP traffic) SecOCDataID it sends.
+
+\Satisfies{SRS_SSC 904}
+
+\RequirementTag{SDD_SSC}{555}
+
+Each transmitter shall use a single freshness counter for all Service Protocol (e.g. SOME/IP) Traffic it sends, including SD and non-SD messages.
+
+\Satisfies{SRS_SSC 905}
+
+\subsection{SecOC Interaction}
+
+\subsubsection{FVM for Tx messages}
+\label{subsec:FVforTX}
+
+\RequirementTag{SDD_SSC}{530}
+
+FVM implements three target operations for interacting with AUTOSAR SecOC for secured message transmission with FV: 
+\begin{itemize}
+	\item Std_ReturnType Runnable_SSC_SecOC_GetTxFreshness(const uint8* SecOCFreshnessValueID, uint8* SecOCFreshnessValue, uint32* SecOCFreshnessValueLength), used by the SecOC to get the FV (authoritative counter) to be used for the MAC generation if the FV is NOT truncated;
+	\item Std_ReturnType Runnable_SSC_SecOC_GetTxFreshnessTruncData(const uint8* SecOCFreshnessValueID, uint8* SecOCFreshnessValue, uint32* SecOCFreshnessValueLength, uint8* SecOCTrucnatedFreshnessValue, uint32* SecOCTruncatedFreshnessValueLength), used by the SecOC to get the truncated FV (authoritative counter) to be used for the MAC generation if the FV is truncated;
+	\item Std_ReturnType Runnable_SSC_SecOC_SPduTxConfirmation(const uint8* SecOCFreshnessValueID), used by the SecOC to confirm a message transmission.
+\end{itemize}
+
+\Satisfies{SRS_SSC 858} \Satisfies{SRS_SSC 471} \Satisfies{SRS_SSC 027}
+
+
+
+\RequirementTag{SDD_SSC}{531}\\
+When either Runnable_SSC_SecOC_GetTxFreshness or Runnable_SSC_SecOC_GetTxFreshnessTrunc- \\Data starts its execution, the FVM looks in the Ssc_TxMessage_Configuration array for the SecOCFreshnessValueID requested by the SecOC. If an entry corresponding to such FreshnessValueID is found, the FVM 
+checks that all the following conditions are satisfied before providing the corresponding Freshness Value through SecOCFreshnessValue output argument:
+
+\begin{itemize}
+\item The operating mode is SSC_RUN_MODE;
+\item No key provisioning is ongoing;
+\item At least one PN associated with <TxMessageName> is active. This condition applies only to CAN traffic (AuthenticationId in range \texttt{0x0100000000}--\texttt{0x01FFFFFFFF}). For non-CAN signal-based traffic (Ethernet and non-discoverable SOME/IP, AuthenticationId \texttt{0x04...}), the PN check is bypassed and the function \textit{Ssc\_AtLeastOneActivePn\_<TxMessageName>()} always returns TRUE, so transmission is never blocked by PN status.
+\item No concurrent FV provisioning is ongoing.  
+\end{itemize}
+
+For Runnable_SSC_SecOC_GetTxFreshness, if all the above conditions are met, then Ssc_GetTxFreshness will be called to retrieve the Authoritative Counter. When the 64-bit Authoritative counter is successfully retrieved and it reaches the maximum value, the function will return E_NOT_OK; otherwise, it will return E_OK.
+
+\Satisfies{SRS_SSC 328} \Satisfies{SRS_SSC 027} \Satisfies{SRS_SSC 1024}
+
+If the Ssc_GetTxFreshness function returns E_OK, for both runnables, Runnable_SSC_SecOC_GetTxFreshness and Runnable_SSC_SecOC_GetTxFreshnessTruncData, the Authoritative Counter will be incremented only for the Service Based traffic.
+
+\Satisfies{SRS_SSC 1029} 
+
+\RequirementTag{SDD_SSC}{564}
+
+Additionally, both Runnable_SSC_SecOC_GetTxFreshness and Runnable_SSC_SecOC_GetTxFreshness\\TruncData checks if the transmission of the authenticated messages is enabled. This is done through the calibration parameter SSM_C_Disable<PDU>.
+
+\Satisfies{SRS_SSC 030} \Satisfies{SRS_SSC 305} \Satisfies{SRS_SSC 033} \Satisfies{SRS_SSC 322} \Satisfies{SRS_SSC 323} \Satisfies{SRS_SSC 351}
+
+\RequirementTag{SDD_SSC}{532}
+
+Once the message has been queued for being transmitted, SecOC triggers Runnable_SSC_SecOC_SPduTxConfirmation() for notifying the FVM about the transmission. 
+Upon reception of the notification, the FVM, implemented by SUM\_SSC, checks whether the SecOCFreshnessValueID requested by the SecOC is available in the Ssc_TxMessage_Configuration array. If it is available, the FVM increments the respective FV only for Signal Based traffic .
+
+\Satisfies{SRS_SSC 858} \Satisfies{SRS_SSC 326} \Satisfies{SRS_SSC 352}
+
+In order to prevent concurrency between the SecOC request and the sending of the Counter Sync (behaviour described in the ~\ref{subsec:TxPCSM} section), a syncronization flag (contained in Ssc_TxMsg_Increment_Counter_State)
+is used. This is necessary since both operations have to read/write the Authoritative Counter of a Truncated FV.
+
+\subsubsection{FV for Rx messages}
+\label{subsec:FVforRX}
+\RequirementTag{SDD_SSC}{539}\\
+There is a struct associated to each secured message in reception with the following members stored in the array Ssc_Rxc_MessageState:
+\begin{itemize}
+\item MAC\_Pass: number of successful MAC Verification using a Temporary Counter enhancement w.r.t. Tentative Counter;
+\item MAC\_Fail: number of unsuccessful MAC Verification using a Temporary Counter enhancement w.r.t. Tentative Counter;
+\item HasSeenTentativeVerification: boolean that represent if this I-PDU has been already seen a successful MAC verification with a Temporary Counter enhancement w.r.t. Tentative Counter;
+\item Tentative\_Valid: (alias of Tentative Counter state) boolean used to understand if FVM is in a Tentative Counter validation and verification phase;
+\item PN\_Resync: boolean used to store if a PN becomes active and for every rx message associated with that PN;
+\item FreshnessCounterLength: length of the received counter;
+\item MacVerifyPass: number successful MAC Verification with a Temporary Counter enhancement w.r.t. Active Counter;
+\item authVerifyAttempts: how many MAC verification SecOC has already performed for the last instance of this I-PDU received;
+\end{itemize}
+\Satisfies{SRS_SSC 365} \Satisfies{SRS_SSC 371} \Satisfies{SRS_SSC 388}\\ 
+
+FVM implements two target operations for interacting with AUTOSAR SecOC for secured message reception:
+
+\begin{itemize}
+	\item Std_ReturnType Runnable_SSC_SecOC_GetRxFreshness(const uint8* SecOCFreshnessValueID, const uint8* SecOCTruncatedFreshnessValue, uint32 SecOCTruncatedFreshnessValueLength, uint16 SecOCAuthVerifyAttempts, uint8* SecOCFreshnessValue, uint32* SecOCFreshnessValueLength), used by the SecOC to get the FV (active/tentative counter) to do the MAC verification of a received message.
+	\item void Runnable_SecOC_SSC_VerificationStatusService(void), used by the SecOC to propagate the result of the MAC Verification.
+\end{itemize}
+
+\RequirementTag{SDD_SSC}{533}\\
+When Runnable_SSC_SecOC_GetRxFreshness() starts its execution, the FVM looks in the Ssc_RxMessage_Configuration array for the SecOCFreshnessValueID requested by the SecOC. If an entry corresponding to such FreshnessValueID is found, the FVM 
+checks that all the following conditions are satisfied before providing the freshness value to SecOC:
+\begin{itemize}
+\item The operating mode is SSC_RUN_MODE;
+\item No key provisioning is ongoing.
+\end{itemize}
+
+In Runnable_SSC_SecOC_GetRxFreshness(), the FVM distinguishes between 2 cases according to the lenght of the counter included in the message payload: not-truncated FV (SecOCTruncatedFreshnessValue equal to 64 bits) 
+and truncated FV. \\
+\Satisfies{SRS_SSC 861}\\
+
+In order to let the SecOC perform the MAC Verification, two values are required:
+\begin{itemize}
+\item The return value of the Runnable_SSC_SecOC_GetRxFreshness(): if it is E_OK SecOC starts the MAC Verification, if it is E_NOT_OK SecOC aborts the MAC Verification;
+\item The FV;
+\end{itemize}
+
+So, if a freshness value has been provided by SUM_SSC FVM and the Runnable\_SSC\_SecOC\_GetRxFreshness() return E_OK, SecOC will perform the MAC verification.\\
+The logics for enhancement these values are described below.  
+
+\RequirementTag{SDD_SSC}{537}\\
+The freshness value provided and return value of the Runnable_SSC_SecOC_GetRxFreshness() has different behaviour w.r.t the lenght of the counter included in the message payload:
+\begin{itemize}
+\item NOT truncated: the received counter is rejected if its value is not greater than current Active Counter while the message has been authenticated at least twice after startup. If the received counter is not rejected,
+the FV provided to SecOC to perform the MAC verification is the Temporary Counter, which its enhancement logic will be described later. The Runnable_SSC_SecOC_GetRxFreshness() return E_NOT_OK if the received counter is rejected, instead
+return E_OK if the counter received is NOT rejected;
+\item truncated: the Runnable\_SSC_SecOC\_GetRxFreshness() return E_NOT_OK if and only if the parameter of the runnable itself authVerifyAttempts (that represent how many MAC verification SecOC has already performed
+for this instance of I-PDU received) is greater than one. If authVerifyAttempts value is zero, the FV provided to SecOC to perform the MAC verification is the Temporary Counter, which its enhancement logic will be described later.
+If AuthVerifyAttempts value is one, the FV provided to SecOC to perform the MAC verification is the Fallback Counter, which its enhancement logic will be described later.
+\end{itemize}
+\Satisfies{SRS_SSC 473}\\
+
+For what concern the enhancement of the Temporary Counter there are different behaviour w.r.t the lenght of the counter included in the message payload:
+
+\RequirementTag{SDD_SSC}{538}\\
+NOT truncated: the value of the Temporary Counter become equal to the 64-bit Authoritative Counter contained in the secured message.\\
+\Satisfies{SRS_SSC 478}\\
+
+\RequirementTag{SDD_SSC}{439}\\
+Truncated: for this kind of secured messagge, is necessary a premise. A Counter Sync Message, in Big Endian encoding, containing the complete 64-bit Authoritative Counter shall 
+be transmitted by the sender ECU of the secured message such that the Counter Synch Message to secured I-PDU frequency ratio is maintained at 1:2\textasciicircum(SecOCFreshnessValueTruncLength - 1). 
+That means one counter Synch Message is received after the reception of 2\textasciicircum(SecOCFreshnessValueTruncLength - 1) corresponding secured I-PDUs.\\
+\Satisfies{SRS_SSC 350} \Satisfies{SRS_SSC 346} \Satisfies{SRS_SSC 347} \Satisfies{SRS_SSC 860} \Satisfies{SRS_SSC 904} \Satisfies{SRS_SSC 348} \Satisfies{SRS_SSC 867}\\ 
+
+\RequirementTag{SDD_SSC}{552}\\
+The Tentative Counter is initialized at zero at startup.\\ 
+\Satisfies{SRS_SSC 361}\\ 
+
+\RequirementTag{SDD_SSC}{540}\\
+At every reception of a valid Counter Sync message the flag Tentative\_Valid associated to this message is set to TRUE, MAC_Pass and MAC_Fail set to zero and the value of its counter is stored in the Tentative Counter.\\ 
+\Satisfies{SRS_SSC 359} \Satisfies{SRS_SSC 377} \Satisfies{SRS_SSC 378} \Satisfies{SRS_SSC 386}\\ 
+
+
+\RequirementTag{SDD_SSC}{550}\\
+If a Counter Sync message is received while the Tentative\_Valid associated to this message is TRUE and if its counter is:
+\begin{itemize}
+\item Greater of the Tentative Counter, the Tentative Counter value is set equal to the counter received;
+\item Smaller or equal to the Tentative Counter, a failure notification to SUM\_SOH is done;
+\end{itemize}
+\Satisfies{SRS_SSC 385} \Satisfies{SRS_SSC 571}\\ 
+
+\RequirementTag{SDD_SSC}{543}\\
+A Counter Sync message is defined valid if: 
+\begin{itemize}
+\item if the received counter in the Counter Sync Message payload is less than current 64-bit Active Counter or received counter is greater than or equal to the current 64-bit Active Counter + 2\textasciicircum(SecOCFreshnessValueTruncLength) upon reception, until successful MAC verification of two independent secured I-PDUs;
+\item if the received counter in the Counter Sync Message payload is greater than or equal to the numerical value of the current 64-bit Active Counter + 2\textasciicircum(SecOCFreshnessValueTruncLength - 1) where SecOCFreshnessValueTruncLength is the length of the Authoritative Counter included in the corresponding secured I-PDU payload, the receiver shall accept the counter received in the Counter Sync Message payload as the Tentative Counter;
+\end{itemize}
+\Satisfies{SRS_SSC 356} \Satisfies{SRS_SSC 354} \\
+\\This kind of validation is performed by the FVM in the function void Ssc_Rxc_counter_sync(Ssc_message_index rx_message_index, uint64 value). 
+
+After this premise, in the following is described how the Temporary Counter is enhancement for truncated FV:\\
+\RequirementTag{SDD_SSC}{541}\\
+If an instance of the secured I-PDU is received when the flag Tentative\_Valid is FALSE, the Temporary Counter assume a value w.r.t. the Active Counter. \\
+\Satisfies{SRS_SSC 379} \Satisfies{SRS_SSC 380} \Satisfies{SRS_SSC 387} \\
+
+If an instance of this secured message is received when the flag Tentative\_Valid is TRUE, the Temporary Counter assume a value:\\
+\begin{itemize}
+\item w.r.t. the Tentative Counter if the authVerifyAttempts is zero;
+\item w.r.t. the Active Counter if authVerifyAttempts is one;
+\end{itemize} 
+
+\RequirementTag{SDD_SSC}{542}\\ 
+In particular, the logic to enhancement the Temporary Counter is the following: 
+\begin{itemize}
+\item 1. A local counter Local_Counter_LSB is created and enhancement equal to the least significant bits of the latest Active Counter or Tentative Counter (w.r.t. what said above) such that it has 
+the length of SecOCFreshnessValueTruncLength;
+\item 2. A local counter Local_Counter_MSB is created and enhancement equal to the most significant bits of the latest Active Counter or Tentative Counter (w.r.t. what said above) such that it has 
+the length of 64 - SecOCFreshnessValueTruncLength;
+\item 3. If the counter recevied in the secured I-PDU payload is less or equal to the numerical value of Local_Counter_LSB, the Temporary Counter shall be constructed by incrementing the numerical value of Local_Counter_MSB by 1 and concatenating the binary result with the binary representation of the counter received in the secured I-PDU payload (Temporary Counter = Local_Counter_MSB + 1 | counter received). 
+If the counter recevied in the secured I-PDU payload is greater than the numerical value of Local_Counter_LSB, the Temporary Counter shall be constructed by concatenating the binary representation of Local_Counter_MSB with the binary representation of the counter received in the secured I-PDU payload (Temporary Counter = Local_Counter_MSB | counter received).
+\end{itemize}
+\Satisfies{SRS_SSC 479} \Satisfies{SRS_SSC 480} \Satisfies{SRS_SSC 481} \Satisfies{SRS_SSC 482} \Satisfies{SRS_SSC 483} \Satisfies{SRS_SSC 484} \Satisfies{SRS_SSC 485} \Satisfies{SRS_SSC 486}\\
+
+After the Temporary Counter is updated and its value is greater than Active counter, it is provided to the SecOC and the Runnable\_SSC_SecOC\_GetRxFreshness() return E_OK, otherwise return E_NOT_OK.
+
+Then, SecOC take care of perform the MAC Verification and return the result to the Runnable_SecOC_SSC_VerificationStatusService(). 
+
+
+If the MAC Verification is successful, the FVM has to update Counter and flag. \\
+
+\RequirementTag{SDD_SSC}{544}\\ 
+For the first message after startup/initialization that passes MAC verification (MacVerifyPass < SSC\_MAC\_VERIFY\_PASS\_THRESHOLD) for that specific FV\_ID, the Active Counter is always updated with the Temporary Counter value for both signal-based and service-based messages, allowing rollback scenarios where a lower freshness value can be accepted at startup. After the threshold is reached (MacVerifyPass >= SSC\_MAC\_VERIFY\_PASS\_THRESHOLD), service-based messages with Acceptance Window support use the Ssc\_ShouldUpdateActiveCounter() function to determine if the Active Counter should be updated (only when FV > HighestFVSeen), while signal-based messages follow standard counter comparison (Temporary Counter > Active Counter). The flag MacVerifyPass is incremented (if it has not reached its threshold) and HasSeenTentativeVerification is set to TRUE.\\  
+\Satisfies{SRS_SSC 304} \Satisfies{SRS_SSC 507} \Satisfies{SRS_SSC 508} \Satisfies{SRS_SSC 1202}\\
+
+If the FV is truncated, different scenario can occours. \\
+\RequirementTag{SDD_SSC}{545}\\ 
+If Tentative\_Valid is TRUE and authVerifyAttempts is zero, this means that the MAC Verification was performed with a Temporary Counter enhancement w.r.t. Tentative Counter. 
+Moreover, if the MAC_Pass is zero, it is set to one, the Transmit Data received in the secured I-PDU is NOT accepted for functional processing and the Temporary Counter assume the value of the Tentative Counter. 
+If the MAC_Pass is one, Tentative\_Valid is set to FALSE and the Transmit Data received in the secured I-PDU shall is accepted for functional processing and the Active Counter assume the value of the temporary Counter.\\
+\Satisfies{SRS_SSC 370} \Satisfies{SRS_SSC 382} \Satisfies{SRS_SSC 504} \Satisfies{SRS_SSC 505} \Satisfies{SRS_SSC 509} \Satisfies{SRS_SSC 510} \Satisfies{SRS_SSC 511} \Satisfies{SRS_SSC 512} \Satisfies{SRS_SSC 513}\\
+
+\RequirementTag{SDD_SSC}{546}\\ 
+If Tentative\_Valid is TRUE and authVerifyAttempts is one, this means that the MAC Verification was performed with a Temporary Counter enhancement w.r.t. Active Counter. 
+The Tentative\_Valid is set to FALSE. \\
+\Satisfies{SRS_SSC 384}\\
+
+\RequirementTag{SDD_SSC}{551}\\
+In general, any Active or Tentative counter shall be updated only if the corresponding <Tx_Module>_<SecOCDataId> cal in the MACT is enabled.\\
+\Satisfies{SRS_SSC 304} \Satisfies{SRS_SSC 009}\\
+ 
+Instead, if the verification is unsuccessful, the FVM has to update flag and notify it to the SUM\_SOH. \\
+\RequirementTag{SDD_SSC}{548}\\
+If the FV is NOT truncated, the function Ssc_report_operational_failure(Ssc_message_index rx_message_index, Ssc_Operational_Error err) is called and it raises a notification to the SUM_SOH of MAC failures. \\
+\Satisfies{SRS_SSC 569}\\
+
+If the FV is truncated, different scenario can occours. \\
+\RequirementTag{SDD_SSC}{547}\\
+If the Temporary Counter enhancement w.r.t. Tentative counter was used to perform the verification while the MAC_Fail Counter is equal to 0, the MAC\_Fail Counter shall be incremented by 1 and the Active Counter is immediately used to perform 
+the MAC Verification.
+If the Temporary Counter enhancement w.r.t. Tentative counter was used to perform the verification while the MAC_Fail Counter is equal to 1, the Tentative\_Valid is set to FALSE.\\
+\Satisfies{SRS_SSC 376} \Satisfies{SRS_SSC 381} \Satisfies{SRS_SSC 383}\\
+
+\RequirementTag{SDD_SSC}{549}\\
+If the Tentative\_valid is FALSE or Tentative\_valid is TRUE while MAC\_Fail is one, the function Ssc_report_operational_failure() is called and it raises a notification to the SUM_SOH of MAC failures.
+\Satisfies{SRS_SSC 570}\\
+
+\subsubsection{SecOC retrieves CsmJobId through SUM\_SSC API}
+\label{subsec:SecOC_Ssc_CsmJobId}
+\RequirementTag{SDD_SSC}{535}\\
+SecOC needs the CsmJobId  that is associated to the KeySlot number. The KeySlot number is configured for messages in turn, in order to perform the MAC Generation and Verification.\\
+In order to SecOC is able to get the CsmJobId, SUM\_SSC shall provide the CsmJobId that corresponds to the Authentication ID (either the SecOCDataID or the padded Key Serial Number (KSN)) by providing the callout function \textit{Std_ReturnType SSC_GetCsmJobId(AuthenticationIdType Authentication_Id, uint32 * CsmJobId)}
+
+SecOC will trigger the callout function above and it will pass as argument the Authentication ID of the message for which the CsmJobId is required.
+
+SUM\_SSC will do the following actions to find the corresponding CsmJobId when the SecOC triggers the callout:
+\begin{itemize}
+	\item SUM\_SSC shall look into Tx/Rx message configuration to verify if there is an Tx/Rx message entry that corresponds to the Authentication\_Id passed as input of function SSC_GetCsmJobId().
+	\item If there is a Tx/Rx message entry matches the Authentication\_Id argument, the function SSC_GetCsmJobId() returns E_OK and the corresponding MacGenerate\_CsmJobId or MacVerify\_CsmJobId in the output argument CsmJobId. Otherwise, the function SSC_GetCsmJobId() returns E_NOT_OK and report DTC [U19A3-57].
+	\end{itemize}
+
+Note: The input argument Authentication_Id is NOT the same FreshnessValueID used for the APIs SecOC_GetRxFreshness or SecOC_GetTxFreshness. This argument will correspond to either the SecOCDataID (5 Byte) for non-SOME/IP traffic or the KSN (KSN is 2 Byte, padded to complete 5 Bytes).
+\Satisfies{SRS_SSC 853} \Satisfies{SRS_SSC 854} \Satisfies{SRS_SSC 855} \Satisfies{SRS_SSC 856}
+
+\subsection{Active Counter Resynchronization}
+
+SUM_SSC provides a specific resynchronization mechanism in order to obtain a fresh value of the Tentative Counter when any Partial Network of a RX Counter Sync message becomes active. The user can enable this mechanism through the configuration parameter \textit{Ssc_PN_Active_Counter_Resync}.
+
+\RequirementTag{SDD_SSC}{015}
+
+During the code generation phase, a data structure for each PN shall be populated with the access function for the PNC_ActiveRxPDUEnable port and all the associated RX counter Sync messages.
+
+\RequirementTag{SDD_SSC}{016}
+
+A resync flag shall be generated for each RX Counter Sync message and be reset at system initialization.
+
+\RequirementTag{SDD_SSC}{017}
+
+The function Ssc_RxCounter_Resync_Process() within Ssc_CounterSync.c shall be called periodically in order to check the status of the Partial Networks of the RX Counter Sync messages. When one of the Partial Networks changes its status from inactive to active, the resync flag for all the related RX Counter Sync messages shall be set.
+
+\RequirementTag{SDD_SSC}{018}
+
+When a Counter Sync message is received, the state of the resync flag is verified. If the resync flag is set, the received numerical value is accepted as Tentative Counter and the resync flag is reset. If the resync flag is not set, the typical behavior for the Tentative Counter applies: the received numerical value is accepted as Tentative Counter if:
+\begin{itemize}
+\item It is greater than or equal to the current 64-bit Active Counter + 2\^\ Freshness_Counter_Tx_Length AND the Tentative Counter State is invalid;
+\item It is greater than the current valid Tentative Counter.
+\end{itemize}
+
+
+\subsection{PCSM Transmission Strategy at Start Up}
+\label{subsec:TxPCSM}
+\RequirementTag{SDD_SSC}{428}
+
+The default values of SUM_SSC internal timers are given by SSC_CntSyncMsg_TxDelay, SSC_CntSyncMsg_PNStartUP_Tx_Rate, SSC_CntSyncMsg_PNStartUP_Tx_Rate_End. SUM_SSC shall set internal timers to their default values at initialization and when the related PN transitions from inactive to active state.
+
+\Satisfies{SRS_SSC 034}
+
+\RequirementTag{SDD_SSC}{426}
+
+Upon detecting that a PN just became active, SUM_SSC shall transmit all the counter sync messages mapped to that PN after a delay defined by SSC_CntSyncMsg_TxDelay. This delay is applied from the time of the PN activation detection. This is valid in case of SSC_CntSyncMsg_TxDelay > 0.
+
+If SSC_CntSyncMsg_TxDelay = 0, SUM_SSC shall transmit all the counter sync messages mapped to that PN immediately.
+
+SUM_SSC shall continue to transmit all the counter sync messages mapped to that PN at the time interval of SSC_CntSyncMsg_PNStartUP_Tx_Rate. SUM_SSC shall continue to transmit all the counter sync messages till end of time interval defined by SSC_CntSyncMsg_PNStartUP_Tx_Rate_End is reached. Timer associated to SSC_CntSyncMsg_PNStartUP_Tx_Rate_End starts from the time of the PN activation detection. This is valid in case of SSC_CntSyncMsg_PNStartUP_Tx_Rate< SSC_CntSyncMsg_PNStartUP_Tx_Rate_End.
+
+If SSC_CntSyncMsg_PNStartUP_Tx_Rate is equal or greater than SSC_CntSyncMsg_PNStartUP_Tx_Rate _End, all counter sync messages mapped to the particular PN that just became active shall be transmitted once after delay expiry and once again after SSC_CntSyncMsg_PNStartUP_Tx_Rate_End.
+
+\Satisfies{SRS_SSC 034}
+
+\RequirementTag{SDD_SSC}{427}
+
+After time interval of SSC_CntSyncMsg_PNStartUP_Tx_Rate_End, SUM_SSC shall continue to transmit the counter sync messages normally.
+
+\Satisfies{SRS_SSC 035}
+
+\RequirementTag{SDD_SSC}{553}
+
+The sending of the Counter Sync Message occours triggering the COM with the PP_SscCounterSyncMsg_TxCounterSync port. 
+
+\Satisfies{SRS_SSC 027} \Satisfies{SRS_SSC 028} \Satisfies{SRS_SSC 029} \Satisfies{SRS_SSC 036}
+
+\subsection{Counter Synchronization By One Mac Verification}
+
+\RequirementTag{SDD_SSC}{436}
+
+The user can enable this kind of synchronization through the configuration parameter SscCounterSyncByOneMac Verification.
+
+When enabled, this feature synchronizes the Active Counter with the Tentative Counter after only one successful MAC verification instead of two.
+
+\Satisfies{SRS_SSC 621} \Satisfies{SRS_SSC 622} \Satisfies{SRS_SSC 623} \Satisfies{SRS_SSC 624}
+
+\subsection{Acceptance Window Handling Received Message Service Protocol}
+\label{subsec:AWHandling}
+
+\RequirementTag{SDD_SSC}{560}
+
+SUM_SSC shall implement the Acceptance Window (AW) mechanism to handle out of order PDUs during the reception of service-based traffic (for both SD and non-SD) that uses the key serial number (KSN).
+
+SUM_SSC provides the SSC_SecOCRxAcceptanceWindow configuration parameter to allow setting the appropriate value of the Acceptance Window. 
+
+\Satisfies{SRS_SSC 910} \Satisfies{SRS_SSC 915} 
+
+\RequirementTag{SDD_SSC}{561}
+
+The Acceptance Window associated with each KSN the host node receives and its value will be determined by the value of the Counter Sync Message_ID/AW within the MACT and the value of AW will be set to 0 for all other Ethernet protocols.
+
+\Satisfies{SRS_SSC 911} \Satisfies{SRS_SSC 912} \Satisfies{SRS_SSC 913} \Satisfies{SRS_SSC 914} 
+
+
+\RequirementTag{SDD_SSC}{562}
+
+The Freshness Value Manager within SUM_SSC shall maintain an Acceptance Window of configurable width for each KSN the host node receives. 
+The number of Freshness Values (FVs) in the Acceptance Window for each FVID is determined by the MACT configuration for each receiver ECU
+
+\Satisfies{SRS_SSC 1033} \Satisfies{SRS_SSC 1034} \Satisfies{SRS_SSC 1035} 
+
+\RequirementTag{SDD_SSC}{570}
+
+SUM_SSC shall categorize FVs within the Acceptance Window into two types: 
+\begin{itemize}
+\item category A (FVs not yet received and accepted) and 
+\item category B (FVs already received and accepted). 
+\end{itemize}
+
+Upon ECU power-up, all FVs in the Acceptance Window shall initially be considered under category B.
+ 
+After power-up, FVs for category A may be introduced into the Acceptance Window when messages are received and accepted, 
+where the difference between the received FV and the previously highest FV (Active Counter) is greater than one.
+
+\Satisfies{SRS_SSC 1036} \Satisfies{SRS_SSC 1037} \Satisfies{SRS_SSC 1038} 
+
+\RequirementTag{SDD_SSC}{611}
+
+When a message is received for a KSN that has not yet had any successful MAC verifications following Endpoint startup/initialization, 
+the MAC shall be verified regardless of the numerical value of the FV. 
+If the message passes MAC verification, the message shall be accepted for processing and the received message's FV shall become the Active Counter (HighestFVSeen).
+
+For service-based messages with Acceptance Window support, after the first successful MAC verification has occurred:
+\begin{itemize}
+\item If the received FV is greater than to the HighestFVSeen, the Active Counter shall be updated to the received FV.
+\item If the received FV is within the Acceptance Window (less than HighestFVSeen but within the configured window size), 
+      the message shall be accepted, but the Active Counter shall not be updated.
+\end{itemize}
+
+For signal-based messages without Acceptance Window support, the Active Counter is always updated when the Temporary Counter exceeds the Active Counter.
+
+\Satisfies{SRS_SSC 1039} \Satisfies{SRS_SSC 1202} \Satisfies{SRS_SSC 1040} 
+
+\RequirementTag{SDD_SSC}{571}
+
+When a received message's FV falls under category A within the Acceptance Window, the SUM_SSC module shall perform MAC verification. 
+If the message passes MAC verification, it shall be accepted for processing, and the FV shall be moved to category B. 
+Note: In this case the Active Counter shall not be changed - only the HighestFVSeen tracking and acceptance window mask are updated.
+
+\Satisfies{SRS_SSC 1039} 
+
+\RequirementTag{SDD_SSC}{572}
+
+When a received message's FV is greater than the previously accepted highest FV (Active Counter), MAC verification shall be performed. 
+Upon successful verification, the message shall be accepted for processing, and the received message's FV shall become the Active Counter.
+
+\Satisfies{SRS_SSC 1040}
+
+\RequirementTag{SDD_SSC}{573}
+
+If a received message's FV falls under category B within the Acceptance Window, or if it is less than the lowest FV in the Acceptance Window, 
+SUM_SSC shall mark the data received with the message as invalid and send MAC_Active_Fail to the ECU Operational Monitor.
+
+\Satisfies{SRS_SSC 1041} \Satisfies{SRS_SSC 1042} 
+
+The mechanism of the Acceptance Window handling shown in the following picture:
+
+\begin{center}
+    \begin{figure}[htp]
+	\centering
+	\includegraphics[scale=.7]{images/AWmechanism.png}
+	\caption{Mechanism to handle Acceptance Window}
+	\label{fig:layers}
+	\end{figure}
+\end{center}
+
+The Flowchart of the Acceptance Window Out of order message Handling shown in the following picture:
+
+\UMLDiagramModified{generated/diagrams/activitydiagramAWHandlingOutofRange}{Flowchart for Acceptance Window Out of order message Handling.}{.35}
+\Satisfies{SRS_SSC 1043} 
+
+SUM_SSC will maintain a list of "Highest FV Seen" Ssc_RxServiceMsg_RecordHighestFVSeen_Config[] that appropriate to each FVID. Everytime, a new RX service protocol arrives and its valid FV recogized as the highest FV value, the Acceptance Window width should be updated accordingly.
+
+The detail of logic code is shown in diagram ~\ref{diagram:generated/diagrams/AW_Handling}
+\UMLDiagramModified{generated/diagrams/AW_Handling}{Sequence Diagram of the Acceptance Window handling.}{0.35}
+
+
+		
+\section{Message Error Monitoring}
+
+\RequirementTag{SDD_SSC}{445}
+
+The SUM_SSC shall produce an indication that is notified to SUM_SOH through SSC_E_SecureMessageMonitoringEvents interface that a received message has been rejected.
+
+\Satisfies{SRS_SSC 127} \Satisfies{SRS_SSC 141}
+
+\RequirementTag{SDD_SSC}{446}
+
+SUM_SSC shall implement monitoring for communication messages that are part of SUM_SSC for error detections or unexpected conditions based on below table definition. These detections will be provided to SUM_SOH as part of the state of health monitoring for secure messages.
+
+\input{generated/tables/MacErrors.tex}
+
+\Satisfies{SRS_SSC 129} \Satisfies{SRS_SSC 130} \Satisfies{SRS_SSC 141}
+
+\section{Key Provisioning Functionality}
+\label{sec:KeyProvisioningFunctionality}
+
+\RequirementTag{SDD_SSC}{351}
+
+The Key Provisioning functionality implements the mechanisms for processing the Routine Control (0x31) service with routine identifiers 0x0200 (Provision Security Peripheral General Keys), 0x0272 (Provision Security Peripheral All Keys) and 0x03D9 (Provision Security Peripheral Multiple Keys), required to exchange data between the diagnostic tool and the ECU during the key provisioning procedure. The implementation of this functionality is based on the requirements specified in \textbf{[R1]} and \textbf{[R3]}.  
+
+\Satisfies{SRS_SSC 521}
+
+Key provisioning is almost entirely UDS diagnostics service, however, there are some related communications to the rest of the SSC to disable normal message processing.  All Key Provisioning related functions are AUTOSAR server calls.
+
+\RequirementTag{SDD_SSC}{412}
+
+A positive response upon processing the Routine Control (0x31) service, to routine identifier 0x200 (Provision Security Peripheral General Keys) or 0x0272 (Provision Security Peripheral All Keys), shall be provided within the timeout defined in the following equation.
+
+\begin{equation}\notag
+\text{\textit{Average_Time_To_Provision_Key_Slot}} = (\text{\textit{MFG_KeyProvisionTime}} - \text{\textit{DIAG_TimeOverhead}}) / (\text{NOKSS}-1),
+\end{equation}
+
+where:
+
+\textbf{AverageTime_To_Provision_Key_Slot} is time in milliseconds to provision single key slot
+
+\textbf{MFG_KeyProvisionTime} is time in seconds to complete key provisioning in a Vehicle.
+
+\textbf{DIAG_TimeOverhead} is time in seconds for diagnostics protocol overhead to send M1/M2/M3 values to ECU(s) security peripheral.
+
+\textbf{NOKSS} is Number of Key Slots Supported.
+
+Refer to \textbf{[R1]} for further details on these calibration parameters.
+
+\Satisfies{SRS_SSC 525}
+
+\RequirementTag{SDD_SSC}{414}
+
+SUM_SSC shall notify the successful completion of a single key provisioning so that other SWCs can use that information for their implementation.
+
+\Satisfies{SRS_SSC 1200}
+
+\subsection{RID 0x0200: Provision Security Peripheral General Keys} \label{subsec:RID0x0200}
+\RequirementTag{SDD_SSC}{352}\\
+This routine is used for provisioning single keys stored into security peripherals in key slot numbers between 2 and NOKSS (Number of Key Slots Supported).
+SUM_SSC implements the Routine Control Option Record that features 65 Bytes length and it is structured as follows:
+\begin{itemize}
+\item Key Slot Number [1 Byte]
+\item M1 [16 Bytes]
+\item M2 [32 Bytes]
+\item M3 [16 Bytes]
+\end{itemize}
+SUM_SSC implements the Routine Status Record that features 1 Byte length, indicating the Provisioning Status.\\
+\Satisfies{SRS_SSC 578} \Satisfies{SRS_SSC 096}
+
+\RequirementTag{SDD_SSC}{353}\\
+Upon the reception of the Routine Control (0x31) with routine identifier 0x0200 and before starting the key provisioning process, SUM_SSC verifies that the following enable conditions are met: Vehicle Power Mode is OFF and Normal Communication has been disabled on all channels.\\
+\Satisfies{SRS_SSC 523} \Satisfies{SRS_SSC 578}
+
+\RequirementTag{SDD_SSC}{354}\\
+SUM_SSC assumes that the Dcm is configured to allow the execution of the RID 0x0200 only if any of the Security Access Levels 0x01, 0x03, 0x11, 0x13 is unlocked.\\
+\Satisfies{SRS_SSC 523} \Satisfies{SRS_SSC 529} \Satisfies{SRS_SSC 578}
+
+\RequirementTag{SDD_SSC}{355}\\
+SUM_SSC extracts the information about the Key Slot Number from the Routine Control Option Record. If the configured Key Slot has an invalid number, i.e., Key Slot number lower than 2 and higher than NOKSS, the provision request is rejected with NRC 0x31.\\
+\Satisfies{SRS_SSC 523} \Satisfies{SRS_SSC 578}
+
+\RequirementTag{SDD_SSC}{473}\\
+In case the ECU supports APSRKP, SUM_SSC checks the most significant bit of the Key Slot Number: if set, it indicates KP Key encryption is used, so that the provisioned key is encrypted with the ECU regional KP Key.\\
+\Satisfies{SRS_SSC 774} \Satisfies{SRS_SSC 602}
+
+\RequirementTag{SDD_SSC}{474}\\
+Whether ECU supports APSRKP, KP Key encryption is used, but the ECU has not been regionalized, the RID completes with Routine Status Record equal to 0x63.\\
+\Satisfies{SRS_SSC 602}
+
+\RequirementTag{SDD_SSC}{356}\\
+Once the conditions previously described have been satisfied, SUM_SSC extracts the key provisioning data (65 Bytes) from the Routine Control Option Record.\\
+\Satisfies{SRS_SSC 523}
+
+\RequirementTag{SDD_SSC}{475}\\
+Assuming the key provisioning data needs to be decrypted, SUM_SSC loads the KP Key needed by the decryption in the RAM Key Slot of the CSM. However, in case of loading failure, the RID stops with Routine Status Record equal to 0x64.\\
+\Satisfies{SRS_SSC 602}
+
+Whether the key provisioning data has been decrypted or was already in plain text, SUM_SSC can now perform the following sequence on it:
+\begin{enumerate}	    
+\item \RequirementTag{SDD_SSC}{357}\\
+SUM_SSC verifies the proper M1 configuration. If the key slot to be updated (ID) differs from the known key slot (AuthID), SUM_SSC sends positive response 0x70 to the RID 0x0200 request, except in the case in which the AuthID is the MASTER_ECU_KEY slot ID.\\
+\Satisfies{SRS_SSC 526}\Satisfies{SRS_SSC 578} 
+
+\item \RequirementTag{SDD_SSC}{358}\\
+SUM_SSC passes M1, M2 and M3 to the security peripheral through the CSM CsmKeyManagement_<KeyName> client-server port interfaces for loading the specified key slot number by executing the key management functions which are Csm_KeyElementSet() and Csm_KeySetValid().
+\Satisfies{SRS_SSC 100}
+
+\item \RequirementTag{SDD_SSC}{359}\\
+Upon receipt of any failure from the security peripheral (except CSM_E_OK and CSM_E_BUSY), SUM_SSC stores the error code into the Routine Status Record and sends a positive response to the Dcm.\\
+\Satisfies{SRS_SSC 526} 
+
+\item \RequirementTag{SDD_SSC}{360}\\
+SUM_SSC retries three times upon receipt of CSM_E_BUSY from Csm.\\
+\Satisfies{SRS_SSC 535} \Satisfies{SRS_SSC 104}
+
+\item \RequirementTag{SDD_SSC}{361}\\
+Upon receipt of M4 and M5 from the security peripheral (requested through the CSM CsmKeyManagement_<CsmKeyName> client-server port interface to execute the key management function KeyElementGet() for specific key slot), SUM_SSC resets the anti-replay counters corresponding to the message(s) that use(s) the specified key slot for MAC generation. That is:
+\begin{itemize}
+\item If the updated key slot is used for MAC generation of message(s) transmitted by the ECU, the Authoritative Counter(s) related to such message(s) is(are) set to 1. 
+\item If the updated key slot is used for MAC generation of message(s) received by the ECU, the Active Counter(s), Tentative Counter(s), and Temporary Counter(s) related to such message(s) is(are) set to 0. 
+\end{itemize}
+Additionally, SUM_SSC stores the provisioning status into the Routine Status Record.\\
+\Satisfies{SRS_SSC 523} \Satisfies{SRS_SSC 1192}
+
+\item \RequirementTag{SDD_SSC}{362}\\
+Upon successful provisioning of the key slot, SUM_SSC sets the key slot specific KSPS flag to 1.\\
+\Satisfies{SRS_SSC 529}
+
+\item \RequirementTag{SDD_SSC}{363}\\
+If all security peripheral key slots have been successfully provisioned and thereby all KSPS flags have been set to 1, SUM_SSC sets the EKPSF (ECU Key Provisioning State Flag) to 1. \\NOTE: If an NVM write failure occurs, the EKPSF value is reset. \\
+\Satisfies{SRS_SSC 524} 
+
+\item \RequirementTag{SDD_SSC}{364}\\
+SUM_SSC writes the new value(s) of the anti-replay counter(s), the KSPS flag and EKPSF to non-volatile memory (NVM).\\
+\Satisfies{SRS_SSC 106} \Satisfies{SRS_SSC 292} \Satisfies{SRS_SSC 315}
+\Satisfies{SRS_SSC 495} \Satisfies{SRS_SSC 500} \Satisfies{SRS_SSC 523} 
+
+\item \RequirementTag{SDD_SSC}{365}\\
+Upon receipt of a write error from NVM, SUM_SSC stores the value 0x61 as provisioning status into the Routine Status Record and sends a positive response to the Dcm.\\
+\Satisfies{SRS_SSC 526}\Satisfies{SRS_SSC 578} 
+
+\item \RequirementTag{SDD_SSC}{366}\\
+If the Key Slot has been successfully provisioned, SUM_SSC stores the value 0x00 as provisioning status into the Routine Status Record and sends a positive response to the Dcm.\\
+\Satisfies{SRS_SSC 523}\Satisfies{SRS_SSC 578}
+
+\item \RequirementTag{SDD_SSC}{409}\\
+If the Key Slot has been successfully provisioned but a timeout error occurred, SUM_SSC stores the value 0x62 as provisioning status into the Routine Status Record and sends a positive response to the Dcm.\\
+\Satisfies{SRS_SSC 526}\Satisfies{SRS_SSC 578}
+\end{enumerate}
+\RequirementTag{SDD_SSC}{567}\\
+Note : Before NVM write, SSC Reads battery voltage(using SUSD port BattVoltage_DisableNVMWrite). as Writing to NVM during low voltage(project-related threshold) situations can potentially cause memory corruption.\\
+\Satisfies{SRS_SSC 1023}
+
+
+\subsection{RID 0x0272: Provision Security Peripheral All Keys} \label{subsec:RID0x0272}
+
+\RequirementTag{SDD_SSC}{367}
+
+This routine is used for provisioning single keys stored into security peripherals in key slot numbers between 1 and NOKSS (Number of Key Slots Supported) and MASTER_ECU_KEY, and retrieve M4 and M5 values through the CSM CsmKeyManagement_<CsmKeyName> interface.
+
+SUM_SSC implements the Routine Control Option Record that features 65 Bytes length and it is structured as follows:
+\begin{itemize}
+\item Key Slot Number [1 Byte]
+\item M1 [16 Bytes]
+\item M2 [32 Bytes]
+\item M3 [16 Bytes]
+\end{itemize}
+
+SUM_SSC implements the Routine Status Record that features 49 Bytes length and it is structured as follows:
+
+\begin{itemize}
+\item Status of the key provisioning [1 Byte]
+\item M4 [32 Bytes]
+\item M5 [16 Byte]
+\end{itemize}
+
+\Satisfies{SRS_SSC 582}
+
+\RequirementTag{SDD_SSC}{368}
+
+Upon the reception of the Routine Control (0x31) with routine identifier 0x0272 and before starting the key provisioning process, SUM_SSC verifies that the following enable conditions are met: Manufacturers Enable Counter (MEC) higher than 0, Vehicle Power Mode is OFF and Normal Communication has been disabled on all channels.
+
+\Satisfies{SRS_SSC 523} \Satisfies{SRS_SSC 530} \Satisfies{SRS_SSC 582}
+
+\RequirementTag{SDD_SSC}{395}
+
+SUM_SSC assumes that the Dcm is configured to allow the execution of the RID 0x0272 only if the Security Access Level 0x0D is unlocked. 
+
+\Satisfies{SRS_SSC 523}\Satisfies{SRS_SSC 582}
+
+\RequirementTag{SDD_SSC}{369}
+
+If the ISPKSP (Integrated Security Peripheral Key Storage Present) is equal to 0x00, SUM_SSC rejects the routine request with NRC 0x31.
+
+\Satisfies{SRS_SSC 582} 
+
+Once the conditions previously described have been satisfied, SUM_SSC performs the following sequence for the key to be provisioned:
+\begin{enumerate}
+\item \RequirementTag{SDD_SSC}{370}
+
+SUM_SSC extracts the key provisioning data (65 Bytes) from the Routine Control Option Record. 
+
+\Satisfies{SRS_SSC 523}
+
+\item	\RequirementTag{SDD_SSC}{371}
+
+SUM_SSC verifies the proper M1 configuration. If the key slot to be updated (ID) differs from the known key slot (AuthID), SUM_SSC sends positive response 0x70 to the RID 0x0272 request, except in the case in which the AuthID is the MASTER_ECU_KEY slot ID.
+
+\Satisfies{SRS_SSC 527} \Satisfies{SRS_SSC 582}
+
+\item	\RequirementTag{SDD_SSC}{372}
+
+SUM_SSC passes M1, M2 and M3 to the security peripheral through the CSM CsmKeyManagement_<KeyName> client-server port interfaces for loading the specified key slot number by executing the key management functions which are Csm_KeyElementSet() and Csm_KeySetValid().
+
+\Satisfies{SRS_SSC 100}
+
+\item	\RequirementTag{SDD_SSC}{373}
+
+Upon receipt of any failure from the security peripheral (except CSM_E_OK and CSM_E_BUSY), SUM_SSC stores the error code into the Routine Status Record and sends a positive response to the Dcm.
+
+\Satisfies{SRS_SSC 527} \Satisfies{SRS_SSC 104}
+
+\item	\RequirementTag{SDD_SSC}{374}
+
+SUM_SSC retries three times upon receipt of CSM_E_BUSY from Csm. 
+
+\Satisfies{SRS_SSC 535} 
+
+\item	\RequirementTag{SDD_SSC}{375}
+
+Upon receipt of M4 and M5 from the security peripheral (requested through the CSM CsmKeyManagement_<CsmKeyName> client-server port interface to execute the key management function KeyElementGet() for specific key slot), SUM_SSC resets the anti-replay counters corresponding to the message(s) that use(s) the specified key slot for MAC generation. That is:
+\begin{itemize}
+\item	If the updated key slot is used for MAC generation of message(s) transmitted by the ECU, the Authoritative Counter(s) related to such message(s) is(are) set to 1. 
+\item	If the updated key slot is used for MAC generation of message(s) received by the ECU, the Active Counter(s), Tentative Counter(s), and Temporary Counter(s) related to such message(s) is(are) set to 0. 
+\end{itemize}
+
+Additionally, SUM_SSC stores the provisioning status followed by the M4 and M5 values into the Routine Status Record. 
+
+\Satisfies{SRS_SSC 523} \Satisfies{SRS_SSC 1192}
+
+\item	\RequirementTag{SDD_SSC}{376}
+
+SUM_SSC writes the new value(s) of the anti-replay counter(s) to non-volatile memory (NVM).
+ 
+\Satisfies{SRS_SSC 292} \Satisfies{SRS_SSC 315} \Satisfies{SRS_SSC 523}
+ 
+\item	\RequirementTag{SDD_SSC}{377}
+
+Upon receipt of a write error from NVM, SUM_SSC stores the value 0x61 as provisioning status, followed by the M4 and M5 values, into the Routine Status Record and sends a positive response to the Dcm.
+
+\Satisfies{SRS_SSC 524}\Satisfies{SRS_SSC 527}\Satisfies{SRS_SSC 582}
+
+\item	\RequirementTag{SDD_SSC}{378}
+
+If the Key Slot has been successfully provisioned, SUM_SSC stores the value 0x00 as provisioning status followed by the M4 and M5 values into the Routine Status Record and sends a positive response to the Dcm. 
+
+\Satisfies{SRS_SSC 523} \Satisfies{SRS_SSC 524}\Satisfies{SRS_SSC 582}
+
+\item \RequirementTag{SDD_SSC}{410}
+
+If the Key Slot has been successfully provisioned but a timeout error occurred, SUM_SSC stores the value 0x62 as provisioning status into the Routine Status Record and sends a positive response to the Dcm. 
+
+\Satisfies{SRS_SSC 524}\Satisfies{SRS_SSC 527}\Satisfies{SRS_SSC 582}
+
+\end{enumerate}
+
+\subsection{RID 0x03D9: Provision Security Peripheral Multiple Keys} \label{subsec:RID0x03D9}
+
+\RequirementTag{SDD_SSC}{379}
+
+This routine is used for provisioning multiple keys stored into security peripherals in key slot numbers between 2 and NOKSS (Number of Key Slots Supported).
+
+SUM_SSC implements the Routine Control Option Record that features variable length, between 66 Bytes and 3251 Bytes, depending on the number of keys to be provisioned. It is structured as follows:
+\begin{itemize}
+\item Number of keys to be provisioned [1 Byte]
+\item	Set of key provisioning data for each Key Slot [65 Bytes – 6500 Bytes]:
+\begin{itemize}
+\item	Key Slot Number [1 Byte]
+\item	M1 [16 Bytes]
+\item	M2 [32 Bytes]
+\item	M3 [16 Bytes]
+\end{itemize}
+\end{itemize}
+
+SUM_SSC implements the Routine Status Record that features variable length, between 3 Bytes and 201 Bytes, depending on the number of keys to be provisioned (maximum 100 keys) and it is structured as follows:
+\begin{itemize}
+\item	Status Record \#1: Overall Status of the key provisioning [1 Byte]
+\item	Status Record \#2: Status record for each Key Slot [2 Bytes – 200 Bytes]:
+\begin{itemize}
+\item	Key Slot Number [1 Byte]
+\item	Status Record: Provisioning Status [1 Byte]
+\end{itemize}
+\end{itemize}
+
+\Satisfies{SRS_SSC 583}
+
+\RequirementTag{SDD_SSC}{380}
+
+Upon the reception of the Routine Control (0x31) with routine identifier 0x03D9 and before starting the key provisioning process, SUM_SSC verifies that the following enable conditions are met: Vehicle Power Mode is OFF and Normal Communication has been disabled on all channels.
+
+\Satisfies{SRS_SSC 522} \Satisfies{SRS_SSC 583}
+
+\RequirementTag{SDD_SSC}{381}
+
+SUM_SSC assumes that the Dcm is configured to allow the execution of the RID 0x03D9 only if any of the Security Access Levels 0x01, 0x03, 0x11, 0x13 is unlocked.
+
+\Satisfies{SRS_SSC 522} \Satisfies{SRS_SSC 529} \Satisfies{SRS_SSC 583} 
+
+\RequirementTag{SDD_SSC}{382}
+
+SUM_SSC extracts the information about the number of keys to be provisioned and the related Key Slot Numbers from the Routine Control Option Record. If at least one of the configured Key Slots has an invalid number, i.e., Key Slot number lower than 2 and higher than NOKSS (Number of Key Slots Supported), the provision request is rejected with NRC 0x31.
+
+\Satisfies{SRS_SSC 522} \Satisfies{SRS_SSC 583}
+
+\RequirementTag{SDD_SSC}{605}
+
+At startup, the SSC will check whether HSM finishes full initialization (i.e., GhsmCdd_OP_CompleteInit) and make the result available to the host within 50ms so that the SSC can decide to enable bulk SHE key load or not. If HSM fails to finish full initialization within 50ms, SSC will not enable bulk SHE key load.
+
+SUM_SSC tries to enable the "bulk" SHE key load option to optimize performance for key provisioning. If this does not happen, SUM_SSC proceeds with normal key provisioning.
+
+The enable operation consists of enabling bulk SHE mode via GhsmCdd\_OP\_SetBulkSheKeyLoad(0x01) with configurable retry attempts (SSC\_BulkKeyLoadEnableRetryCnt).
+
+If the activation fails, continue with the normal key provisioning process
+
+\Satisfies{SRS_SSC 550} \Satisfies{SRS_SSC 1198}
+
+Once the conditions previously described have been satisfied, SUM_SSC performs the following sequence for each key to be provisioned:
+\begin{enumerate}
+\item	\RequirementTag{SDD_SSC}{383}
+
+SUM_SSC extracts the set of key provisioning data (65 Bytes) from the Routine Control Option Record.
+
+\Satisfies{SRS_SSC 522}
+
+\item \RequirementTag{SDD_SSC}{384}
+
+SUM_SSC verifies the proper M1 configuration. If the key slot to be updated (ID) differs from the known key slot (AuthID), SUM_SSC sends positive response 0x70 to the RID 0x03D9 request, except in the case in which the AuthID is the MASTER_ECU_KEY slot ID.
+
+\Satisfies{SRS_SSC 528}\Satisfies{SRS_SSC 583}
+
+\item	\RequirementTag{SDD_SSC}{385}
+
+SUM_SSC passes M1, M2 and M3 to the security peripheral through the CSM CsmKeyManagement_<KeyName> client-server port interfaces for loading the specified key slot number by executing the key management functions which are Csm_KeyElementSet() and Csm_KeySetValid().
+
+\Satisfies{SRS_SSC 100}
+
+\item \RequirementTag{SDD_SSC}{386}
+
+Upon receipt of any failure from the security peripheral (except CSM_E_OK and CSM_E_BUSY), SUM_SSC stores the error code and the corresponding key slot number into the Routine Status Record and sends a positive response to the Dcm. 
+
+\Satisfies{SRS_SSC 522} \Satisfies{SRS_SSC 528}
+
+\item	\RequirementTag{SDD_SSC}{387}
+
+SUM_SSC retries three times upon receipt of CSM_E_BUSY from Csm.
+ 
+\Satisfies{SRS_SSC 522} \Satisfies{SRS_SSC 535} \Satisfies{SRS_SSC 104}
+ 
+\item 	\RequirementTag{SDD_SSC}{388}
+
+Upon receipt of M4 and M5 from the security peripheral (requested through the CSM CsmKeyManagement_<CsmKeyName> client-server port interface to execute the key management function KeyElementGet() for specific key slot), SUM_SSC resets the anti-replay counters corresponding to the message(s) that use(s) the specified key slot for MAC generation. That is:
+\begin{itemize}
+\item	If the updated key slot is used for MAC generation of message(s) transmitted by the ECU, the Authoritative Counter(s) related to such message(s) is(are) set to 1. 
+\item	If the updated key slot is used for MAC generation of message(s) received by the ECU, the Active Counter(s), Tentative Counter(s), and Temporary Counter(s) related to such message(s) is(are) set to 0. 
+\end{itemize}
+
+Additionally, SUM_SSC stores the provisioning status and the corresponding key slot number into the Routine Status Record.
+ 
+\Satisfies{SRS_SSC 522} \Satisfies{SRS_SSC 1192}
+
+\item	\RequirementTag{SDD_SSC}{389}
+
+Upon successful provisioning of the key slot, SUM_SSC sets the key slot specific KSPS flag to 1.
+
+\Satisfies{SRS_SSC 529}
+
+\item	\RequirementTag{SDD_SSC}{390}
+
+If all the key slots have been successfully provisioned and thereby all KSPS flags have been set to 1, SUM_SSC sets the EKPSF (ECU Key Provisioning State Flag) to 1.
+
+\Satisfies{SRS_SSC 524}
+
+\item	\RequirementTag{SDD_SSC}{391}
+
+SUM_SSC writes the new value(s) of the anti-replay counter(s), the KSPS flag and EKPSF to non-volatile memory (NVM). 
+
+\Satisfies{SRS_SSC 106} \Satisfies{SRS_SSC 292} \Satisfies{SRS_SSC 315}
+
+\Satisfies{SRS_SSC 495}\Satisfies{SRS_SSC 500}\Satisfies{SRS_SSC 522} 
+
+\item	\RequirementTag{SDD_SSC}{392}
+
+Upon receipt of a write error from NVM, SUM_SSC stores the value 0x61 as provisioning status of the specified key slot number into the Routine Status Record and sends a positive response to the Dcm. 
+
+\Satisfies{SRS_SSC 528}\Satisfies{SRS_SSC 583}
+
+\item	\RequirementTag{SDD_SSC}{393}
+
+If the Key Slot has been provisioned successfully, SUM_SSC stores the value 0x00 as provisioning status of the specified key slot number into the Routine Status Record and sends a positive response to the Dcm.
+
+\Satisfies{SRS_SSC 583}
+
+\item	\RequirementTag{SDD_SSC}{411}
+
+If the Key Slot has been successfully provisioned but a timeout error occurred, SUM_SSC stores the value 0x62 as provisioning status into the Routine Status Record and sends a positive response to the Dcm.
+
+\Satisfies{SRS_SSC 528} \Satisfies{SRS_SSC 583}
+
+\end{enumerate}
+
+\RequirementTag{SDD_SSC}{608}
+
+If the “bulk load” enabling previously succeeded (returned SP_COMMAND_STATE 0x03), SUM_SSC shall disable the "bulk load" function after committing the new key values (if any).
+
+The disable operation consists in a three-stage state machine to complete bulk operations:
+\begin{enumerate}
+\item Update System Image: Publishes HSM RAM to flash via GhsmCdd\_OP\_UpdateSystemImage()
+\item Poll Status: Monitors completion with SUM\_SSC\_HSM\_MonitorTmr timeout protection
+\item Disable Bulk Load: Disables bulk mode via GhsmCdd\_OP\_SetBulkSheKeyLoad(0x00)
+\end{enumerate}
+
+Each stage implements retry logic with respective calibration parameters (SSC\_UPD\_SYS\_IMAGE\_RETRY\_VALUE, SSC\_BulkKeyLoadDisableRetryCnt).
+
+\Satisfies{SRS_SSC 550} \Satisfies{SRS_SSC 1197}
+
+\RequirementTag{SDD_SSC}{394}
+
+If all the keys were loaded successfully, SUM_SSC sends a positive responds to the Routine Control by setting the Overall Status (Status Record \#1 of Routine Status Record) equal to 0x00. Otherwise, the Overall Status is set equal to 0x01, indicating that at least one key slot provisioning failed. 
+
+\Satisfies{SRS_SSC 522} \Satisfies{SRS_SSC 583}
+
+\subsection{Key Provisioning Error Reporting}
+
+\RequirementTag{SDD_SSC}{566}
+
+SSC implements the Mode User Port \code{RP_ErrorStatus} for receiving the HSM error notification from BswM. This Mode User Port refers to the Mode Declaration Group \code{SECP_Error_Status}.
+
+Upon receipt of any failure from the security peripheral, SSC reports the error code in the Routine Status Record using the following mapping with \code{SECP_Error_Status} modes:
+
+\input{generated/tables/errorcodes.tex}
+
+SSC assumes that BswM is configured so that the correct error reporting from Cry module is in place. More specifically, BswM configuration shall include the definition of:
+\begin{itemize}
+\item a Mode Switch Port to be connected to \code{RP_ErrorStatus};
+\item a Mode Request Port to receive mode change requests from Cry module;
+\item a Rule for each mode change notification to SSC.
+\end{itemize}
+
+\Satisfies{SRS_SSC 097} \Satisfies{SRS_SSC 1026}  \Satisfies{SRS_SSC 1027}
+
+\section{ECU Unlock Functionality} \label{subsec:ECUUnlockFunctionality}
+
+\RequirementTag{SDD_SSC}{100}
+
+The ECU Unlock functionality realizes the mechanism to process Security Access service 0x27 functions needed to unlock an ECU. This provides a secure Challenge/Response based means to access data and/or diagnostic services that have restricted access for security, emissions, or safety based concerns. It involves the processing of GetSeed and CompareKey Client Server port from Dcm as part of Security Access mechanism.
+
+\Satisfies{SRS_SSC 085} \Satisfies{SRS_SSC 086} \Satisfies{SRS_SSC 094}
+
+\RequirementTag{SDD_SSC}{101}
+
+The ECU Unlock feature is mostly independent from the rest of the SSC module. However, for ECUs that contain an HSM, it does require that during its function multiple pending MAC Generate or MAC Verification requests are queued. The Exclusive Areas EA_Ssc_MacGen and EA_Ssc_MacVer are used for this purpose (see Section~\ref{sec:exclusiveareas}).
+
+\Satisfies{SRS_SSC 268}
+
+\RequirementTag{SDD_SSC}{102}
+
+ECU operations may require different levels of unlocking as well as different prerequisite conditions to ensure that sensitive operations are only allowed under certain vehicle states. SUM_SSC supports the following levels and related sub-functions through multiple GetSeed and CompareKey C/S interfaces:
+
+\input{generated/tables/unlockinglevels.tex}
+
+\Satisfies{SRS_SSC 223} \Satisfies{SRS_SSC 224} \Satisfies{SRS_SSC 225}
+ 
+\Satisfies{SRS_SSC 226} \Satisfies{SRS_SSC 227} \Satisfies{SRS_SSC 228}
+ 
+\Satisfies{SRS_SSC 229} \Satisfies{SRS_SSC 245} \Satisfies{SRS_SSC 246}
+
+
+All the Security Access Levels supported can be unlocked following the Normal Unlock Protocol described in Section~\ref{sec:normalunlockprotocol}. The last three Levels in the table can be unlocked also through the Extended Unlock Protocol described in Section~\ref{sec:extendedunlockprotocol}.
+
+\subsection{General Assumptions}
+\RequirementTag{SDD_SSC}{103}
+\begin{itemize}
+\item	The user ECU shall be equipped with a 128 bit secret key, designated as the UNLOCK_ECU_KEY;
+\item	The user ECU shall be equipped with a unique ECU_ID as a 16 byte binary value;
+\item	The memory type referred to as “Secure RAM” shall be provided by the user ECU; 
+\item The Random Number Generation (RNG) used by the Ecu Unlock functionality shall be implemented as defined in \textbf{[R8]};
+\item The Random Number generated by either Cal_RandomGenerate or Csm_RandomGenerate changes each time these functions are called;
+\item The MAC Generation and Verification used by the ECU Unlock functionality shall be  implemented according to the CMAC AES128 standard as defined by NIST special publication 800-38B. ECUs without an HSM shall support this standard;
+\item ECUs with an HSM shall not implement the Cal_RandomGenerate and Cal_MacVerify functions;
+\item SUM_SSC does not explicitly clear all pending requests/retries to Csm on transition to a diagnostic default session because the Dcm processes the received requests sequentially, hence once a Security Access request is processed by SUM_SSC, all the Csm requests will be terminated before the processing of any Diagnostic Session Control request;  
+\item There shall be no time delay before the ECU can respond to a service Security Access GetSeed message from the tester. The configuration parameters DcmDspSecurityDelayTime and DcmDspSecurityDelayTimeOnBoot shall be set to zero for all the supported security levels;
+\item There shall be no security delay time on boot before the ECU can positively respond to a service Security Access GetSeed message from the tester tool after ECU power-on;
+\item There shall be no security delay time when any failed security access attempts have been detected;
+\item The ‘DcmDspSecurityRow’ shall be named as shown below:
+\input{generated/tables/DcmDspSecurityRow.tex}
+\item Each flash programmable Dcm shall support an indication of each of the Security Access sub-function unlock states defined for the ECU.
+\end{itemize}
+
+\Satisfies{SRS_SSC 158} \Satisfies{SRS_SSC 264} \Satisfies{SRS_SSC 280} 
+
+\Satisfies{SRS_SSC 281} \Satisfies{SRS_SSC 282} \Satisfies{SRS_SSC 283} 
+
+\Satisfies{SRS_SSC 154} \Satisfies{SRS_SSC 150} \Satisfies{SRS_SSC 262} 
+
+\Satisfies{SRS_SSC 151}  \Satisfies{SRS_SSC 090} 
+
+\subsection{Unlock State}
+\RequirementTag{SDD_SSC}{104}
+
+SUM_SSC shall read from Dcm the unlock state indicator of each Security Access Level when it is needed.
+
+\Satisfies{SRS_SSC 174}  \Satisfies{SRS_SSC 176}  \Satisfies{SRS_SSC 177}  \Satisfies{SRS_SSC 273}
+
+\Satisfies{SRS_SSC 275}  \Satisfies{SRS_SSC 277}  \Satisfies{SRS_SSC 278} 
+
+\RequirementTag{SDD_SSC}{106}
+
+SUM_SSC clears the Sessions Key after a return to Default Session.
+
+\Satisfies{SRS_SSC 175}  \Satisfies{SRS_SSC 273}  \Satisfies{SRS_SSC 277}  \Satisfies{SRS_SSC 278} 
+
+
+\subsection{Unlock Bypassing}
+
+\subsubsection{SBA Ticket Mechanism}
+\label{subsec:SBATMechanism}
+The SBA ticket mechanism is designed to allow certain security features such as ECU Unlock to be bypassed for a given ECU if the ticket is present and successfully validated. This feature is intended to support ECUs during the development phase.
+
+\RequirementTag{SDD_SSC}{109}
+
+SUM_SSC assumes that:
+\begin{itemize}
+\item User application SW does not store keys and signatures required for SBA ticket validation;
+\item ECU does not undergo an ECU Reset to perform SBAT validation in the user application SW;
+\end{itemize}
+
+\Satisfies{SRS_SSC 142} \Satisfies{SRS_SSC 146} \Satisfies{SRS_SSC 147} \Satisfies{SRS_SSC 148} \Satisfies{SRS_SSC 160}
+
+\RequirementTag{SDD_SSC}{569}
+
+The SSC is responsible for the reception of DID 0xE0B5 (for SBAT v2), DID 0xF0F4 (for SBAT v1), and implements a sequential asynchronous write mechanism with retry logic. The SBAT DID handling process is implemented through a dedicated write mechanism that ensures data integrity and provides robust error handling.
+
+\Satisfies{SRS_SSC 1183}
+
+\subsection{SBAT DID Write Mechanism}
+\label{subsec:SBATDIDWriteMechanism}
+
+When the application receives DID E0B5 or F0F4, SUM\_SSC implements a sequential asynchronous write mechanism with comprehensive error handling and retry logic.
+
+\subsubsection{Sequential Write Process}
+\begin{enumerate}
+\item \textbf{Immediate SBAT DID Write to NvM}:
+   \begin{itemize}
+   \item The received DID value is written immediately to NvM using \code{NvM_WriteBlock}
+   \item If \code{NvM_WriteBlock} returns \code{E_PENDING}, SSC waits until the write job completes successfully by monitoring \code{NvM_GetErrorStatus} in subsequent DCM cycles
+   \item If \code{NvM_WriteBlock} returns \code{E_NOT_OK}, SSC retries the operation up to 3 times
+   \item If all retries fail, SSC returns \code{E_NOT_OK} to DCM module with NRC 0x22
+   \end{itemize}
+
+\item \textbf{SBI NewSBAT Flag Write} (Only after successful SBAT DID write):
+   \begin{itemize}
+   \item Set \code{SBI_NewSBAT = TRUE}
+   \item Write this flag to NvM (applies only to SBAT V2)
+   \item Apply the same retry mechanism: if \code{NvM_WriteBlock} returns \code{E_PENDING}, wait for completion
+   \item If \code{NvM_WriteBlock} returns \code{E_NOT_OK}, retry max 3 times
+   \item If all retries fail, return \code{E_NOT_OK} to DCM with NRC 0x22
+   \end{itemize}
+
+\item \textbf{SBAT Validation Trigger}:
+   \begin{itemize}
+   \item The \code{SBAT_Validation} function is called only after both the SBAT DID value and the \code{SBI_NewSBAT} flag have been successfully written to NvM
+   \item This ensures data consistency and prevents validation on incomplete data
+   \end{itemize}
+\end{enumerate}
+
+\subsection{Error Response Handling}
+\label{subsec:SBATDIDWriteErrorHandling}
+\begin{itemize}
+\item \textbf{E_PENDING}: DCM continues to call the runnable until operation completes
+\item \textbf{E_NOT_OK with NRC 0x22}: Returned when maximum retry attempts (3) are exceeded
+\item \textbf{E_OK}: Returned when both sequential writes complete successfully and validation is triggered
+\end{itemize}
+
+This mechanism ensures robust data persistence with appropriate error recovery and prevents data corruption scenarios.
+
+This sequential approach ensures data integrity and provides robust error handling with appropriate DCM responses.
+
+\Satisfies{SRS_SSC 164} \Satisfies{SRS_SSC 1030} \Satisfies{SRS_SSC 1031} \Satisfies{SRS_SSC 1032} \Satisfies{SRS_SSC 1044} \Satisfies{SRS_SSC 1103}
+
+\RequirementTag{SDD_SSC}{601}
+
+The SSC is responsible for providing the SBAT NvM Image for DID 0xE0B5 (for SBAT v2) and DID 0xF0F4 (for SBAT v1). The Read request, invokes the \code{Runnable_SSC_DID_SBAT_ReadData} that reads the SBAT NvM Image and returns the data to the Dcm.
+
+\Satisfies{SRS_SSC 1032} \Satisfies{SRS_SSC 1044} 
+
+% To be removed:
+\RequirementTag{SDD_SSC}{113}
+
+SUM_SSC requests the execution of the SBAT Validation during ECU application initialization if the MAC_OPS_CAL value is 0x45 and after a successful sequential write completion of SBAT DID data for SBAT V1 DID Write (\$F0F4) or after successful sequential write completion of both SBAT DID data and SBI_NewSBAT flag for SBAT V2 DID Write (\$E0B5). The validation is triggered only when the required NvM write operations have completed successfully with appropriate retry handling. Afterwards, the \code{SSC_ValidationProcess} operation is periodically invoked to check the operation status by the Ssc_Main() function. The process is complete when SSC_ValidateSBATProcess returns with the enum result as SSC_SBAT_Validation_Done. That result is stored in the SBI_Unlock_Flag. 
+
+If Secure Boot is supported, we need to check whether the initialization of the GHSM library is successful. The Ssc shall call \code{GhsmCdd_OP_CompleteInit} to check the initialization status in \code{Ssc_Main_Init}.\begin{itemize}
+	\item If the status is Complete, the Ssc will start the ValidationProcess function, present in \code{Ssc_EcuUnlock_Init}. In this function, the Region Info validation phase is performed first and then,
+	 the Sbat Validation process will be performed. In addition, the Sbat Validation process can also be performed when the DID E0B5 write is normal.
+	\item If the status is BUSY, the Ssc will not start ValidationProcess function. Instead, in the \code{Ssc_Main} function, 
+	the Ssc will poll the status using GhsmCdd_OP_GetPgrmgStatus. If the timer is greater than or equal to 50 ms and the status from GhsmCdd_OP_GetPgrmgStatus is BUSY, the Ssc will skip SBAT (the DID E0B5 will also not work)
+\end{itemize}
+
+\paragraph{Overview of SBAT validation sequence}
+\label{par:check_BIS}
+
+The SBAT validation process has been divided into three main phases for better clarity and maintainability:
+
+\subparagraph{SBAT Initialization Phase}
+Diagram~\ref{diagram:generated/diagrams/sequencediagram_sbat_init} shows the initialization phase including system startup, GHSM initialization, and initial SBAT validation setup:
+\UMLDiagramModified{generated/diagrams/sequencediagram_sbat_init}{SBAT Initialization Phase - System startup and GHSM setup.}{0.35}
+
+\subparagraph{SBAT Runtime Operations and DID Handling}
+Diagram~\ref{diagram:generated/diagrams/sequencediagram_sbat_operations} shows the periodic tasks, GHSM status verification, and detailed DID write operations with retry logic:
+\UMLDiagramModified{generated/diagrams/sequencediagram_sbat_operations}{SBAT Operations Phase - Runtime operations and DID write handling.}{0.18}
+
+\subparagraph{SBAT Validation Process}
+\label{sec:ValProcess}
+Diagram~\ref{diagram:generated/diagrams/sequencediagram_sbat_validation} shows the core SBAT validation logic, \textbf{without} Region Info validation phase, and error handling:
+\UMLDiagramModified{generated/diagrams/sequencediagram_sbat_validation}{SBAT Validation Phase - Core validation process and state management.}{0.35}
+
+Diagram~\ref{diagram:generated/diagrams/seqDiagramSbatValWithRegionInfoVal} shows the core SBAT validation logic, \textbf{starting from} the Region Info validation phase, and error handling:
+\UMLDiagramModified{generated/diagrams/seqDiagramSbatValWithRegionInfoVal}{SBAT Validation Phase with Regional Info Validation step. }{0.30}
+
+Diagram~\ref{diagram:generated/diagrams/activitydiagram_Determine_Signature_Bypass_V1} shows the activity diagram of the determination of signature bypass V1:
+\UMLDiagramModified{generated/diagrams/activitydiagram_Determine_Signature_Bypass_V1}{Activity Diagram of SSC_ValidateSBATProcess V1.}{0.4}
+
+Diagram~\ref{diagram:generated/diagrams/activitydiagram_Determine_Signature_Bypass_V2} shows the activity diagram of the determination of signature bypass V2:
+\UMLDiagramModified{generated/diagrams/activitydiagram_Determine_Signature_Bypass_V2}{Activity Diagram of SSC_ValidateSBATProcess V2.}{0.4}
+
+\Satisfies{SRS_SSC 151} \Satisfies{SRS_SSC 152}\Satisfies{SRS_SSC 236} \Satisfies{SRS_SSC 153} \Satisfies{SRS_SSC 164} \Satisfies{SRS_SSC 165} \Satisfies{SRS_SSC 219} \Satisfies{SRS_SSC 1162} \Satisfies{SRS_SSC 159} \Satisfies{SRS_SSC 166}
+
+% To be removed:
+\RequirementTag{SDD_SSC}{114}
+
+When \code{ValidateSBATicket} returns SBAT_COMPLETE, SBAT_Validation_In_Progress_Flag is set to false and if the validation result is true, then SUM_SSC sets SBI_Unlock_Flag.
+If SBAT V2 is enabled, the SBI_Unlock_Levels value is updated from the filed SBAT Unlock Level Opened which is a bit-mapped parameter of 16 Unlock Levels.
+
+\Satisfies{SRS_SSC 155} \Satisfies{SRS_SSC 153} \Satisfies{SRS_SSC 219} \Satisfies{SRS_SSC 775} \Satisfies{SRS_SSC 1181}
+
+% To be removed:
+\RequirementTag{SDD_SSC}{115}
+
+SUM_SSC clears SBI_Unlock_Flag immediately before starting a new SBAT Validation. 
+If SBAT V2 is enabled, SBI_Unlock_Levels is also cleared before each SBAT Validation call.
+
+\Satisfies{SRS_SSC 151} \Satisfies{SRS_SSC 219} \Satisfies{SRS_SSC 776}
+
+\RequirementTag{SDD_SSC}{116}
+
+SUM_SSC shares the access to SBI_Unlock_Flag through the function \textit{Ssc_SBAT_Validation_Get_SBI_Unlock_Flag()} because is used by \textit{Ssc_Main.c} for checking the Development calibration of Message Authentication.
+
+\Satisfies{SRS_SSC 154} \Satisfies{SRS_SSC 157} \Satisfies{SRS_SSC 167}
+
+\RequirementTag{SDD_SSC}{476}
+
+If SBAT V2 is enabled, each bit position of SBI_Unlock_Levels represents a flag and all the flags related to SBI_Unlock_Levels will be updated
+by function \textit{Ssc_Update_UnlockLevelsOpened_Flags()} and stored in Secure RAM. Here is the mapping between each bit position of SBI_Unlock_Levels:
+\begin{itemize}
+	\item SBI_Service_Unlock_Flag is bit 0
+	\item SBI_Mfg_Unlock_Flag is bit 1
+	\item SBI_OTA_Unlock_Flag is bit 2
+	\item SBI_Eng_Unlock_Flag is bit 3
+	\item SBI_RemDiag_Unlock_Flag is bit 4
+	\item SBI_Supplier_Unlock_Flag is bit 5
+\end{itemize}
+
+\Satisfies{SRS_SSC 233} \Satisfies{SRS_SSC 779} \Satisfies{SRS_SSC 780} \Satisfies{SRS_SSC 781}
+\Satisfies{SRS_SSC 782} \Satisfies{SRS_SSC 783} \Satisfies{SRS_SSC 784}
+
+\paragraph{SBAT Validation Process}
+\label{par:SBAT_Sign_Val}
+
+\RequirementTag{SDD_SSC}{578}
+
+SUM_SSC is also responsible of validating the SBAT at the time of Init.
+
+\Satisfies{SRS_SSC 1048}
+
+\RequirementTag{SDD_SSC}{579}
+
+Initiated by Init or reception of corresponding DIDs, SUM_SSC resets the \code{SBI_Unlock_Flag}. SUM_SSC, then, starts the validation of SBA Ticket.
+\newline If the Sba ticket is not successfully validated, the SSC stores the default value in the Ssc_SBAT_Image buffer and in the NvM.
+
+\Satisfies{SRS_SSC 1050} \Satisfies{SRS_SSC 1182}
+
+\subsubsection{Determining Signature Bypass sequence}
+\label{subsec:SBATsequence}
+
+\RequirementTag{SDD_SSC}{580}
+
+If the supported SBAT version is V1, and the Secure Boot is disabled, SUM_SSC will check for the correctness of the following conditions at once:
+
+\begin{itemize} 
+\item The ModID received by the DID and stored in RAM must be equal to \code{0x5B} which is the value related to SBAT.
+\item The DataType received by the DID and stored in RAM must be equal to either \code{0x0301} or \code{0x0304}.
+\item The EcuName received by the DID and stored in RAM must be equal to EcuName stored in [APSRKP] Boot Info Block.
+\item The EcuID received by the DID and stored in RAM must be equal to EcuID stored on NvM.
+\end{itemize}
+
+Failing to meet all the above conditions, causes the SUM_SSC to stop SBAT validation and erase the SBAT from RAM.
+
+\Satisfies{SRS_SSC 1051} \Satisfies{SRS_SSC 1052} \Satisfies{SRS_SSC 1055} \Satisfies{SRS_SSC 1062} \Satisfies{SRS_SSC 1095} 
+
+\RequirementTag{SDD_SSC}{595}
+
+If the supported SBAT version is V2 or the Secure Boot is enabled, SUM_SSC will check for the correctness of the following conditions simultaneously:
+\begin{itemize} 
+	\item The ModID received by the DID and stored in RAM must be equal to 0x5B, which is the value related to SBAT.
+	\item The DataType received by the DID and stored in RAM must be equal to either \code{0x0301} or \code{0x0304}.
+\end{itemize}
+
+Then the SBAT Security Control Verification will begin, and SUM_SSC will check for the correctness of the following conditions simultaneously:
+
+If the supported SBAT version is V2, the SSC shall:
+\begin{itemize} 
+	\item The SBI_NewSBAT value shall be False, or the Option_OneTime value shall be False, or the SBAT_Create Count value shall be greater than the SBI_storeCount.
+	\item The SBAT Expiration Count shall be 0x0000; if correct, check that the MEC shall be 0x0 and the Option_EqMec shall be True; otherwise, the SBAT Expiration Count shall be less than the SBI_BoCount, or the BOSecCounterValidFlag shall be False.
+	\item The Erase_Ignition_Count value shall be greater than 0x0, and the SBI_Ignition_Count shall be 0x0, and the SBI_NewSBAT shall be False.
+\end{itemize}
+
+If the above conditions are met and Bootloader Support Secure Boot is disabled, then SBAT Security Control Verification PART A will be invoked. Otherwise, if the above conditions are met and Bootloader Support Secure Boot is enabled, then SBAT Security Control Verification PART B will be invoked.
+
+Additionally, if SBAT V2 is disabled and Bootloader Support Secure Boot is enabled, then SBAT Security Control Verification PART B will be invoked directly, without considering the above conditions.
+
+\Satisfies{SRS_SSC 1051} \Satisfies{SRS_SSC 1052} \Satisfies{SRS_SSC 1053} \Satisfies{SRS_SSC 1054} \Satisfies{SRS_SSC 1067} \Satisfies{SRS_SSC 1125} \Satisfies{SRS_SSC 1126} \Satisfies{SRS_SSC 1127} \Satisfies{SRS_SSC 1128} \Satisfies{SRS_SSC 1129} \Satisfies{SRS_SSC 1130} \Satisfies{SRS_SSC 1131} \Satisfies{SRS_SSC 1132} \Satisfies{SRS_SSC 1133} \Satisfies{SRS_SSC 1134} \Satisfies{SRS_SSC 1135} \Satisfies{SRS_SSC 1136} \Satisfies{SRS_SSC 1137} \Satisfies{SRS_SSC 1138} \Satisfies{SRS_SSC 1139} \Satisfies{SRS_SSC 1092} \Satisfies{SRS_SSC 1093} \Satisfies{SRS_SSC 155}
+
+\paragraph{Check BIS status and store non-volatile memory variables for SBAT validation}
+\label{par:check_BIS}
+
+\RequirementTag{SDD_SSC}{586}
+
+After SBAT Security Control Verification is complete, SUM_SSC shall check:
+
+\begin{itemize} 
+	\item If the \code{BIS} value is \code{0x0000}, the bootloader proceeds with the Signer Info validation. 
+	\item Else, if the \code{BIS} value is \code{0x0080}, the bootloader advances to the SBAT Version Validation step as described below. 
+	\item Otherwise, SUM_SSC halts the SBAT validation process and erases the SBAT from RAM. 
+\end{itemize}
+
+\Satisfies{SRS_SSC 1066} \Satisfies{SRS_SSC 1068} \Satisfies{SRS_SSC 1069} 
+
+\RequirementTag{SDD_SSC}{587}
+
+The SBAT Version Validation ensures that the SBAT version and associated flags are correctly verified:
+\begin{itemize}
+\item If the SBAT version is V2 and the \code{SBI_NewSBAT} flag is set to True, the system updates the validation status and allows subsequent secure steps to proceed.
+\item Update SBI_Stored_Count with the SBAT Creation Count from the SBA ticket if it is greater than the current SBI_Stored_Count.
+\item Set SBI_NewSBAT to False and store the updated flag.
+\item If validation passes, set SBI_Ignition_Count to the SBAT Erase Ignition Count from the SBA ticket and save the updated count as the final step in the sequence. Otherwise, terminate the validation process and exit the sequence.
+\end{itemize}
+
+
+\Satisfies{SRS_SSC 1061} \Satisfies{SRS_SSC 1062} \Satisfies{SRS_SSC 1060} \Satisfies{SRS_SSC 1064} \Satisfies{SRS_SSC 1065} \Satisfies{SRS_SSC 1066} \Satisfies{SRS_SSC 1102}
+
+\RequirementTag{SDD_SSC}{588}
+
+In Application Mode, certain non-volatile memory variables are defined, which are later employed in Boot Mode to perform SBAT validation:
+\begin{itemize}
+	\item The \code{SBI_NewSBAT} flag is securely written to NVM prior to shutdown or transition to bootloader mode.
+	\item The \code{SBI_NewSBAT} flag is written to NVM before or at the same time as the SBAT data to avoid inconsistent states.
+	\item The \code{SBI_Ignition_Count} is written to NVM accessible by the bootloader prior to shutdown or transition to bootloader mode.
+	\item The module writes the \code{SBI_Ignition_Count} to NVM after or concurrently with SBAT data.
+	\item If SBAT verification fails, the SBAT Creation Count is not stored as \code{SBI_Stored_Count}.
+	\item The module writes the \code{SBI_Stored_Count} to NVM before shutdown or transition to bootloader mode.
+	\item The \code{SBI_Stored_Count} is written to NVM before or concurrently with the SBAT data to prevent inconsistent states.
+\end{itemize}
+\Satisfies{SRS_SSC 1107} \Satisfies{SRS_SSC 1108} \Satisfies{SRS_SSC 1110} \Satisfies{SRS_SSC 1111} \Satisfies{SRS_SSC 1116} \Satisfies{SRS_SSC 1117} \Satisfies{SRS_SSC 1118}
+
+\paragraph{Validating region info}
+
+\RequirementTag{SDD_SSC}{602}
+
+If APSRKP and the Secure Boot are enabled, SSC calls GhsmCdd_OP_SetRegionInfo() with the region information retrieved from the CyS info block to verify the root signature, before performing SBA ticket verification.
+
+If the returned status of SP_COMMAND_STATE is 0x01,0x02,0x04,0x05 or 0x06, SSC shall implement the retry mechanism as per Diagram~\ref{diagram:generated/diagrams/activitydiagram_Validate_RegionInfo}:
+\UMLDiagramModified{generated/diagrams/activitydiagram_Validate_RegionInfo}{Activity Diagram of region information validation.}{0.45}
+
+\Satisfies{SRS_SSC 1179} \Satisfies{SRS_SSC 1196}  
+
+\paragraph{Using signer public key and validating signature}
+\label{par:use_SI}
+
+\RequirementTag{SDD_SSC}{574}
+
+The public Key contained in the SBAT payload (received by above DID) is used to validate its signature. 
+
+\Satisfies{SRS_SSC 1046} 
+
+\RequirementTag{SDD_SSC}{575}
+
+SSC exploits the CSM primitive SignatureVerify to perform the SBAT signature validation. \\
+To this end, the CSM needs a RAM key that stores the public key's value used to validate the SBAT signature. \\
+The length of the Key and of the Signature is depending on the DSA value contained in the Certificate ID. \\
+
+Overall, the process is done by the function Ssc_ValidateSBATSignature_CsmHandler(): 
+\begin{itemize}
+	\item Retrieve the Key's and Signature's length from the Certificate ID;
+	\item Set the value of the Key to the CSM RAM Key by KeyElementSet operation of CsmKeyManagement_<KeyName> interface;
+	\item Set the Key validity to the CSM RAM Key by KeySetValid operation of CsmKeyManagement_<KeyName> interface;
+	\item Check the Signature validity by the SignatureVerify operation of CsmSignatureVerify_<PrimitiveJobName> interface;
+\end{itemize}
+
+If one CSM's operation fails, the SBAT validation is invalid. \\
+If the CSM is busy, the SBAT validation is pending and retried in next operation cycle. \\
+If NO CSM's operation fails, the Signature is valid and the process can continue.
+
+\Satisfies{SRS_SSC 1056} \Satisfies{SRS_SSC 1057} \Satisfies{SRS_SSC 1058} \Satisfies{SRS_SSC 1059} \Satisfies{SRS_SSC 1046} \Satisfies{SRS_SSC 1047} 
+
+\RequirementTag{SDD_SSC}{576}
+
+If the Algorithm used to SBAT signature validation is RSA2048 PKCS v1.5, Key's and Signature's length is 256 bytes.  \\
+If the Algorithm used to SBAT signature validation is EDSA25519, the Key's length is 32 bytes and the Signature's length is 64 bytes. 
+
+\Satisfies{SRS_SSC 1047} \Satisfies{SRS_SSC 1094} \Satisfies{SRS_SSC 1096} \Satisfies{SRS_SSC 1097} 
+
+\RequirementTag{SDD_SSC}{581}
+
+SUM_SSC, then, validates the signer info and gets the signer public key. If the validation results in a pending status, SUM_SSC will retry it without redoing the previous checks. 
+If the validation fails, SUM_SSC stops the process of SBAT validation and erases the SBAT on RAM.
+
+Diagram~\ref{diagram:generated/diagrams/activitydiagram_Validate_SignerInfo_Get_SignerPK} shows the activity diagram of SBAT validation when validating the signer information and retrieving the signer public key:
+\UMLDiagramModified{generated/diagrams/activitydiagram_Validate_SignerInfo_Get_SignerPK}{Activity Diagram of signer information validation and retrieving the signer public key.}{0.45}
+
+\Satisfies{SRS_SSC 1056} \Satisfies{SRS_SSC 1057} \Satisfies{SRS_SSC 1060} \Satisfies{SRS_SSC 1061} \Satisfies{SRS_SSC 1062}
+
+\paragraph{Validating the signer info and retrieving the signer public key}
+\label{par:validate_SI}
+
+\RequirementTag{SDD_SSC}{584}
+
+Before performing Sbat validation, SSC needs to check the signature information to ensure it is valid. If the signature information is valid, then the Sbat validation will be started, and the root public key will be used in this process.
+
+An overview of the process for validating signer information and obtaining the public key is as follows:
+\begin{itemize}
+	\item The values of subject name, DSA, and Key_NBID need to be checked. Note: The DSA (Digital Signature Algorithm) is a 1-byte hexadecimal parameter as defined in byte 6 of the “Certificate ID Info,” which indicates the specific bootloader Digital Signature Algorithm being used.
+	\item After these values are satisfied, the public key will be used to verify the root signature.
+	\item If the root signature is valid, the Sbat validation will be called; otherwise, it will not be called.
+\end{itemize}
+
+\Satisfies{SRS_SSC 1056} \Satisfies{SRS_SSC 1057} \Satisfies{SRS_SSC 1070} \Satisfies{SRS_SSC 1071} \Satisfies{SRS_SSC 1072} \Satisfies{SRS_SSC 1073} \Satisfies{SRS_SSC 1074} \Satisfies{SRS_SSC 1075} \Satisfies{SRS_SSC 1138} \Satisfies{SRS_SSC 1139}
+
+\RequirementTag{SDD_SSC}{582}
+
+SUM_SSC, then, uses signer public key and validates signature according to SignatureAlgorithm. If the validation results in a pending status, SUM_SSC will retry it without redoing the previous checks. 
+If the validation fails, SUM_SSC stops the process of SBAT validation and erases the SBAT on RAM.
+
+Diagram~\ref{diagram:generated/diagrams/activitydiagram_Use_SignerPK_Validate_Signature} shows the activity diagram of SBAT validation when using signer public key, validating signature according to SignatureAlgorithm:
+\UMLDiagramModified{generated/diagrams/activitydiagram_Use_SignerPK_Validate_Signature}{Activity Diagram of using signer public key, validating signature according to SignatureAlgorithm.}{0.45}
+
+\Satisfies{SRS_SSC 1060} \Satisfies{SRS_SSC 1061} \Satisfies{SRS_SSC 1062} \Satisfies{SRS_SSC 1066}
+
+\RequirementTag{SDD_SSC}{583}
+
+Upon passing all the above mentioned steps, SUM_SSC sets the \code{SBI_Unlock_Flag}.
+
+\Satisfies{SRS_SSC 1060}
+
+\RequirementTag{SDD_SSC}{585}
+
+When the validation process is done successfully, SUM_SSC stores the RAM copy of SBAT on the designated NvM Block. 
+
+\paragraph{Security Control Verification Part A}
+\label{par:sec_ver_partA}
+
+\Satisfies{SRS_SSC 1031} \Satisfies{SRS_SSC 1044}
+
+\RequirementTag{SDD_SSC}{589}
+
+The \code{Security_Control_Verification_PartA} is responsible to handle part of the Security Control Verification in absence of Secure Boot support.
+
+\Satisfies{SRS_SSC 1076}
+
+\RequirementTag{SDD_SSC}{590}
+
+The \code{Security_Control_Verification_PartA} initially controls the following four conditions:
+
+1. The ECU Name received through the SBAT DID must be equal to the stored ECU Name.\newline
+2. The ECU ID received through the SBAT DID must be equal to the stored ECU ID.\newline
+3. The stored region value must be set to a valid non-default region, excluding the reserved \code{0x0F}.\newline
+4. The ECU ID Ext (if APSRKP is enabled) received through the SBAT DID must be equal to the stored ECU ID Ext.
+
+Failure in any or more of the above conditions will result in a failed verification.
+
+\Satisfies{SRS_SSC 1077} \Satisfies{SRS_SSC 1078} \Satisfies{SRS_SSC 1079} \Satisfies{SRS_SSC 1080}
+
+\RequirementTag{SDD_SSC}{591}
+
+The \code{Security_Control_Verification_PartA} controls if APP-NBID received through SBAT DID is equal or greater than the stored APP-NBID.
+Failure in the above condition or failure in reading the stored value on NvM through the RTE will result in a failed verification. 
+
+\Satisfies{SRS_SSC 1081}
+
+\RequirementTag{SDD_SSC}{592}
+
+After covering the above-mentioned conditions, if the AdditionalAuthFlag is set to false, the verification process ends with a successful verification status.
+Otherwise, the process continues with the MAC verification process.
+
+\Satisfies{SRS_SSC 1082} \Satisfies{SRS_SSC 1085} \Satisfies{SRS_SSC 1088} 
+
+\RequirementTag{SDD_SSC}{593}
+
+\code{SSC_SBAT_SecControlVerification_PartA_GenerateMac} is responsible to verify the received MAC from SBAT DID. In case of the successful verification, 
+the \code{Security_Control_Verification_PartA} ends with a successful verification status. Otherwise, the process returns an unsuccessful status.
+
+\Satisfies{SRS_SSC 1083} \Satisfies{SRS_SSC 1084} \Satisfies{SRS_SSC 1085}
+
+
+\RequirementTag{SDD_SSC}{594}
+
+\code{SSC_SBAT_SecControlVerification_PartA_GenerateMac} follows the following steps to verify the received MAC:
+
+1. Generates an AES-128 CMAC of SBAT KDF INPUT using the Unlock Key. \newline
+2. Generates an AES-128 CMAC of parameters 1-17 in the SBAT using the CMAC generated in step 2 as the Key \newline
+3. Verify that the MAC generated in step 2 matches the MAC of record.
+
+The SBAT KDF INPUT is defined as: 0x01534241545F5F563200 -- ECU_ID -- 0x494543530080
+
+\Satisfies{SRS_SSC 1086} \Satisfies{SRS_SSC 1087} \Satisfies{SRS_SSC 1089} \Satisfies{SRS_SSC 1090} \Satisfies{SRS_SSC 1091}
+
+\paragraph{Security Control Verification Part B}
+\label{par:sec_ver_partB}
+
+\RequirementTag{SDD_SSC}{596}
+
+The \code{Security_Control_Verification_PartB} is responsible to handle part of the Security Control Verification in present of Secure Boot support.
+
+The \code{Security_Control_Verification_PartB} will be follows the below logics:
+
+\begin{itemize}
+	\item The Ssc shall call GhsmCdd_OP_VerifySbat() to verify SBAT V2.
+	\item If the returned state from SP (Security Peripheral) function is neither 0x01 (not yet complete) nor 0x03 (completed), then Ssc will be finish the Part B function.
+	\item Otherwise, the Ssc will be call GhsmCdd_OP_GetPgrmgStatus() function to track status of SP (Security Peripheral) function.
+	\item If the status of SP (Security Peripheral) function call is set to 0x01 (not yet complete), the Ssc shall proceed to the above step immediately.
+	\item If the returned state from SP (Security Peripheral) processor is neither 0x00 (not pending) nor 0x03 (completed),the Ssc will be finish the Part B function; otherwise, the Ssc will be call the GhsmCdd_OP_GetSbatVerifyStatus function to confirm the SBAT verification status.
+	\item If the returned SBAT status value from SP (Security Peripheral) function is 0x0080, then SBI is set TRUE.
+\end{itemize}
+
+\Satisfies{SRS_SSC 1140} \Satisfies{SRS_SSC 1141} \Satisfies{SRS_SSC 1142} \Satisfies{SRS_SSC 1143} \Satisfies{SRS_SSC 1144} \Satisfies{SRS_SSC 1145} \Satisfies{SRS_SSC 1146} \Satisfies{SRS_SSC 1147}
+
+
+Please note that the implementation of SBAT validation is in progress and the following requirements bellow might be modified.
+
+\RequirementTag{SDD_SSC}{110}
+
+The Signature Bypass Indicator flag (SBI_Unlock_Flag) is managed by SUM_SSC and stored in Secure RAM.
+If ECU supports SBAT V2, the Signature Bypass Indicator Unlock Levels (SBI_Unlock_Levels) is managed by SUM_SSC and stored in Secure RAM but it's not stored in NvM.
+
+\Satisfies{SRS_SSC 149} \Satisfies{SRS_SSC 150} \Satisfies{SRS_SSC 777} \Satisfies{SRS_SSC 778} \Satisfies{SRS_SSC 1191} \Satisfies{SRS_SSC 167}
+
+\RequirementTag{SDD_SSC}{111}
+
+SUM_SSC manages the SSC_SBAT_Validation_State for tracking the current status of SBAT validation.
+
+\Satisfies{SRS_SSC 219}
+
+\RequirementTag{SDD_SSC}{112}
+
+Please note that for the Signature Validation we need different information contained in two blocks mutually exclusive, all information related to the structure of these 2 blocks will be configured in SscConfigSet/SscAPSRKP. :
+\begin{itemize}
+	\item Boot Info Block ;
+	\item APSRKP Boot Info Block;
+\end{itemize}
+\Satisfies{SRS_SSC 146} \Satisfies{SRS_SSC 1045}
+
+\subsection{RID 0x0614 - Back Office Security Counter}
+\label{section:handle_rid0614}
+
+The Back Office Security Counter is used at the scope of Signature Bypass Authorization Ticket.
+
+
+\RequirementTag{SDD_SSC}{515}
+\\
+SUM_SSC shall implement the Routine 0x0614 (Back Office Security Counter) when the SBAT v2 support is enabled.
+The main goal of the routine is to update the Back Office Security counter. 
+
+The routine receives the next Back Office Security Counter as parameter with its
+related C-MAC value.
+\\
+{\Satisfies{SRS_SSC 721} \Satisfies{SRS_SSC 724} \Satisfies{SRS_SSC 829} \Satisfies{SRS_SSC 830}}
+
+
+Routine 0x0614 is the implementation of same-named runnable:
+
+
+\RequirementTag{SDD_SSC}{516}
+\\
+\RunnableParsed{Runnable_SSC_RID_0614_BackOfficeSecurityCounter}
+{Operation-Invoked}
+{Runnable_SSC_RID_0614_BackOfficeSecurityCounter}
+{N/A}
+{Start}
+{N/A}
+{RoutineServices_<ssc.sscDiagReferences.sscRID0614I\newline nfosRef.shortName>}
+{N/A}
+{\Satisfies{SRS_SSC 831}}
+
+
+\RequirementTag{SDD_SSC}{517}
+\\
+The routine implementation is in scope to SUM_SSC and Bootloader. They are the only modules with the running appropriated privileges for modifying the Back Office Security Counter in memory.
+\\
+{\Satisfies{SRS_SSC 837}}
+
+
+\RequirementTag{SDD_SSC}{518}
+\\
+The Back Office Security Counter is stored in Non-Volatile secure memory block, that is called \textit{SBI_BO_Count}.
+\\
+The Back Office Security Counter Flag is stored in Non-Volatile secure memory block, that is called \textit{BOSecCounterValidFlag}.
+
+{\Satisfies{SRS_SSC 834} \Satisfies{SRS_SSC 846} \Satisfies{SRS_SSC 847}}
+
+
+\RequirementTag{SDD_SSC}{525}
+\\
+The \textit{SBI_BO_Count} and \textit{BOSecCounterValidFlag} memory blocks address are known to SUM_SSC and Bootloader. 
+SUM_SSC knows the blocks address by the configuration of the reference in container SscGeneral.
+\\
+{\Satisfies{SRS_SSC 835} \Satisfies{SRS_SSC 837} \Satisfies{SRS_SSC 848}}
+
+
+\RequirementTag{SDD_SSC}{519}
+\\
+In order to update the Back Office Security Counter in memory, SUM_SSC shall follow the next steps:
+\begin{enumerate}
+	\item Generate and then load the key for computing the C-MAC on the received value of the counter (\hyperref[par:0614_genload]{details});
+	\item Authenticate the computed MAC versus the received one as control option (Routine function input parameter) (\hyperref[par:0614_auth]{details});
+	\item Verify the received counter verus SBI_BO_Count (\hyperref[par:0614_reccntr]{details});
+	\item Save the new counter value in SBI_BO_Count (\hyperref[par:0614_write]{details});
+	\item Wait until the NvM writes ends;
+\end{enumerate}
+{\Satisfies{SRS_SSC 829} \Satisfies{SRS_SSC 835} \Satisfies{SRS_SSC 841}}
+
+
+\RequirementTag{SDD_SSC}{520}
+\\
+Routine 0x0614 is implemented as a Finite State Machine. Its output is a 1 byte coded response as follows:
+\begin{itemize}
+	\item 0x00: Back Office Security Counter updated successfully (no error);
+	\item 0x01: Back Office Security Counter less than stored value;
+	\item 0x02: MAC of Record Verification Failed;
+	\item 0x13: Non-volatile Memory Error;
+	\item 0xFE: Undefined Error;
+\end{itemize}
+{\Satisfies{SRS_SSC 832} \Satisfies{SRS_SSC 833}}
+
+
+The routine can return the Undefined Error only when one of the following condition happens:
+\begin{itemize}
+	\item Key generation or extraction fails;
+	\item MAC generation process fails;
+\end{itemize}  
+
+
+\paragraph{Generate and load Key}
+\label{par:0614_genload}
+
+
+\RequirementTag{SDD_SSC}{521}
+\\
+The \code{RamKey} (16 Bytes) is generated with a C-MAC computation of the \code{BO SECCTR KDF INPUT} (16 Bytes of plant + 16 bytes of ECU Id), using the SSC_UNLOCK_ECU_KEY as key.
+\\
+{\Satisfies{SRS_SSC 843}
+
+
+\RequirementTag{SDD_SSC}{522}
+\\
+Once the process of key generation is finished, the new key can be loaded in order to be used.
+\\
+{\Satisfies{SRS_SSC 841}}
+
+\paragraph{Authenticate the computed Message Authentication code}
+\label{par:0614_auth}
+
+
+\RequirementTag{SDD_SSC}{523}
+\\
+The next step of Routine 0x0614 is to verify the authentication of the received counter value. The authentication is done, matching the received MAC as parameter with the computed one.
+
+
+Routine 0x0614 computes the MAC on received counter value using the \code{RamKey} previously generated. If the received MAC and the computed one will match, then the routine will proceed verifying the received counter value;
+otherwise the routine will reply with code 0x02;
+\\
+{\Satisfies{SRS_SSC 841} \Satisfies{SRS_SSC 842}}
+
+
+\paragraph{Verify the received counter}
+\label{par:0614_reccntr}
+The verification step proceeds as follows:
+
+\begin{enumerate}
+	\item Read SBI_BO_Count from memory;
+	\item Compare values
+\end{enumerate}
+
+
+\RequirementTag{SDD_SSC}{524}
+\\
+In case of any trouble on memory, the routine will reply with code 0x13.
+
+If the received counter value is \textbf{greater} than SBI_BO_Count, the flag \code{BOSecCounterValidFlag}, set to TRUE, and the received \code{SBI_BO_Count} are written in NvM memory. 
+
+Then the routine can execute the last step updating the SBI_BO_Count with the new value;
+otherwise, routine will reply with code 0x01.
+\\
+{\Satisfies{SRS_SSC 832} \Satisfies{SRS_SSC 835} \Satisfies{SRS_SSC 836} \Satisfies{SRS_SSC 837} \Satisfies{SRS_SSC 850}}
+
+
+\paragraph{Check the memory}
+\label{par:0614_write}
+\RequirementTag{SDD_SSC}{526}
+The last step is to check the memory writing  status. If it will not have success, then the routine will reply with 0x13 code.
+Otherwise 0x00.
+\\
+\Satisfies{SRS_SSC 832}
+
+
+\subsubsection{MEC Mechanism}
+The Manufacturers Enable Counter (MEC) is a one byte value stored in NVM which is used to bypass a nodes security system during development or during portions of the node and vehicle manufacturing process. When the MEC is greater than 0x00 the SUM_SSC accepts any key value to unlock. When the value of the MEC becomes 0x00, security is normally enabled.
+
+\RequirementTag{SDD_SSC}{117}
+
+SUM_SSC assumes that: 
+\begin{itemize}
+\item The ECU supports the MEC and the interface \code{DIAG_GetMEC} provides its current value;
+\item The MEC value can only decrement by one count upon each vehicle ignition cycle;
+\item The MEC cannot be changed once it reaches 0x00.
+\end{itemize}
+
+\Satisfies{SRS_SSC 270}
+
+\RequirementTag{SDD_SSC}{118}
+
+SUM_SSC verifies the MEC value at any Security Access sub-function request. When the MEC is greater than 0x00, the GetSeed service returns a positive response and a seed of all 0xFF, whereas the CompareKey service always unlock the level. When the MEC is 0x00, the GetSeed and CompareKey services follow the behavior defined by the unlock protocol related to the Security Access Level requested.
+
+\Satisfies{SRS_SSC 172} \Satisfies{SRS_SSC 249} \Satisfies{SRS_SSC 270}
+
+\Satisfies{SRS_SSC 274}
+
+\subsection{Session Key}
+
+The SESSION_KEY is designed to be a shared secret between the tester tool and the ECU after a Security Access request has passed and the related Level is unlocked. The SESSION_KEY is calculated as part of the Challenge/Response exchange performed during ECU unlock and is described in detail in Section~\ref{sec:generationsecurityaccessresponse}.
+
+\RequirementTag{SDD_SSC}{119}
+
+SUM_SSC stores the SESSION_KEY in Secure RAM.
+
+\Satisfies{SRS_SSC 240}
+
+\RequirementTag{SDD_SSC}{120}
+
+SUM_SSC restricts the access to SESSION_KEY only for the Security Access service implementation file, i.e. \textit{Ssc_EcuUnlock.c}.
+
+\Satisfies{SRS_SSC 241} \Satisfies{SRS_SSC 242}
+
+\RequirementTag{SDD_SSC}{121}
+
+SUM_SSC clears the SESSION_KEY at ECU initialization.
+
+\Satisfies{SRS_SSC 244}
+
+\RequirementTag{SDD_SSC}{122}
+
+SUM_SSC clears the SESSION_KEY when moving to a locked state.
+
+\Satisfies{SRS_SSC 243}
+
+\subsection{Normal Unlock Protocol}\label{sec:normalunlockprotocol}
+
+\RequirementTag{SDD_SSC}{123}
+
+The Normal Unlock Protocol defines the procedure to execute all the Security Access sub-functions for unlocking the requested Level. It consists of the following steps:
+\begin{enumerate}
+\item	The tester tool connected with the target ECU transmits a Security Access (0x27) sub-function request.
+\item	Upon acknowledging the Security Access (0x27) GetSeed request from the tester tool, the ECU requests to SUM_SSC to generate a Seed as defined in Section~\ref{sec:gensecurityaccessseed}.
+\item	The ECU responds by transmitting the generated Seed message to the tester tool.
+\item	The tester tool generates the SESSION_KEY using a Challenge obtained by concatenating the sub-function with the received Seed (Sub-function[1] | Seed[31]).
+\item	The tester tool derives the response using the SESSION_KEY and sends such response to the target ECU.
+\item	Upon acknowledging the Security Access (0x27) CompareKey request from the tester tool, the ECU forwards the response to SUM_SSC.
+\item	SUM_SSC generates a Response as defined in Section~\ref{sec:generationsecurityaccessresponse} and compares it to the response sent by the tester tool. 
+\begin{enumerate}
+\item	If the responses are equal, SUM_SSC unlocks the requested sub-function state and returns a positive response to the ECU.
+\item	If the responses are not equal, SUM_SSC keeps the requested sub-function state locked and returns the NRC 0x35 invalidKey to the ECU.
+\end{enumerate}
+\item SUM_SSC disregards further use of all current unlock session challenge and response data.
+\item The ECU sends the appropriate response to the tester tool according to the SUM_SSC response.
+\end{enumerate}
+
+Diagram~\ref{diagram:generated/diagrams/sequencediagramnormalunlock} shows the standard interaction between the tester tool and the ECU SW during the execution of the Normal Unlock Protocol.
+\UMLDiagramModified{generated/diagrams/sequencediagramnormalunlock}{Normal Unlock Protocol flow diagram.}{0.34}
+
+
+\Satisfies{SRS_SSC 089} \Satisfies{SRS_SSC 178} \Satisfies{SRS_SSC 248} 
+
+\Satisfies{SRS_SSC 263}
+
+\subsubsection{Generation of a Security Access Seed}\label{sec:gensecurityaccessseed}
+
+\RequirementTag{SDD_SSC}{124}
+
+When Security Access GetSeed request is received from Dcm, if SBAT_Validation_In_Progress_Flag is FALSE and the MEC > 0x00, SUM_SSC responds positively with a 31 byte Seed having all the bytes set to 0xFF.
+
+\Satisfies{SRS_SSC 252}
+
+\RequirementTag{SDD_SSC}{468}
+
+SBI_Unlock_Session_Flag is assigned the value SBI_Unlock_Flag and stored in Secure RAM.
+
+\Satisfies{SRS_SSC 233}
+
+\RequirementTag{SDD_SSC}{125}
+
+When Security Access GetSeed request is received from Dcm, and the SBI_Unlock_Session_Flag is set to true, SUM_SSC responds positively with a 31 byte Seed having all the bytes set to 0xFF.
+
+\Satisfies{SRS_SSC 253}
+
+\RequirementTag{SDD_SSC}{469}
+
+When Security Access GetSeed request is received from Dcm, the SBI_Unlock_Flag is set to true, SUM_SSC responds positively with a 31 byte Seed having all the bytes set to 0xFF
+if one of the below conditions is satisfied. Then SBI_Unlock_Session_Flag is set.
+\begin{itemize}
+\item SecurityLevel is SSC_SEC_LEVEL_01 or SSC_SEC_LEVEL_11 and SBI_Service_Unlock_Flag is set.
+\item SecurityLevel is SSC_SEC_LEVEL_03 or SSC_SEC_LEVEL_13 and SBI_Mfg_Unlock_Flag is set.
+\item SecurityLevel is SSC_SEC_LEVEL_05 or SSC_SEC_LEVEL_15 and SBI_OTA_Unlock_Flag is set.
+\item SecurityLevel is SSC_SEC_LEVEL_09 and SBI_Eng_Unlock_Flag is set.
+\item SecurityLevel is SSC_SEC_LEVEL_0B and SBI_RemDiag_Unlock_Flag is set.
+\item SecurityLevel is SSC_SEC_LEVEL_0D and SBI_Supplier_Unlock_Flag is set.
+\end{itemize}
+
+If none of the conditions is satisfied, SBI_Unlock_Session_Flag is cleared
+
+\Satisfies{SRS_SSC 233}
+
+\RequirementTag{SDD_SSC}{470}
+
+When the sub-function unlock state indicator is Locked, the MEC is equal to 0x00, and the SBI_Unlock_Session_Flag is set to false,
+SUM_SSC sets NRC 0x22 if APSRKP is not completed and SecurityLevel is SSC_SEC_LEVEL_05 or SSC_SEC_LEVEL_09 or SSC_SEC_LEVEL_0B or SSC_SEC_LEVEL_0D or SSC_SEC_LEVEL_15.
+
+\Satisfies{SRS_SSC 233}
+
+\RequirementTag{SDD_SSC}{126}
+
+When the sub-function unlock state indicator is Locked, the MEC is equal to 0x00, and the SBI_Unlock_Session_Flag is set to false, SUM_SSC positively responds to a GetSeed request with a 31 byte Seed.
+
+\Satisfies{SRS_SSC 179} \Satisfies{SRS_SSC 251} \Satisfies{SRS_SSC 1184}
+
+\RequirementTag{SDD_SSC}{127}
+
+SUM_SSC creates the 31 byte Seed by concatenating the 16 byte ECU_ID with a 15 byte Random Number (ECU_ID[16] | RN[15]).
+
+\Satisfies{SRS_SSC 180} \Satisfies{SRS_SSC 261}
+
+If ECU_ID is stored in OTP memory, SUM_SSC obtains ECU_ID value from an external SWC through the port interface \code{IF_SSC_GetEcuID}.
+
+\RequirementTag{SDD_SSC}{128}
+
+For ECUs with an HSM: To generate the 15 byte Random Number SUM_SSC calls the AUTOSAR CSM RandomGenerate operation with resultLength of 15 bytes.
+
+\Satisfies{SRS_SSC 181} \Satisfies{SRS_SSC 088}
+
+\RequirementTag{SDD_SSC}{129}
+
+For ECUs without an HSM: To generate the 15 byte Random Number SUM_SSC calls the AUTOSAR CAL Cal_RandomGenerate function with resultLength of 15 bytes.
+
+\Satisfies{SRS_SSC 182} \Satisfies{SRS_SSC 087}
+
+\RequirementTag{SDD_SSC}{131}
+
+SUM_SSC discards a random number consisting of 15 bytes of 0xFF to create the Seed. SUM_SSC retries generation of the random number until a number different from 15 bytes of 0xFF is returned.
+
+\Satisfies{SRS_SSC 183} \Satisfies{SRS_SSC 184}
+
+\RequirementTag{SDD_SSC}{132}
+
+SUM_SSC retries generation of the random number for three times on receipt of a CSM_E_BUSY/CAL_E_BUSY response.  
+
+\Satisfies{SRS_SSC 186} \Satisfies{SRS_SSC 091}
+
+\RequirementTag{SDD_SSC}{133}
+
+SUM_SSC discards the use of all current seed data if the number of retry requests have been exhausted or if there is an error with random number generation other than CSM_E_BUSY/CAL_E_BUSY. SUM_SSC immediately returns the NRC 0x22 ConditionsNotCorrect as error notification.
+
+\Satisfies{SRS_SSC 185} \Satisfies{SRS_SSC 092} \Satisfies{SRS_SSC 093}
+
+\RequirementTag{SDD_SSC}{134}
+
+SUM_SSC stores the generated seeds in RAM.
+
+\Satisfies{SRS_SSC 254}
+
+\RequirementTag{SDD_SSC}{135}
+
+If the seed could not be generated or any error condition occur, SUM_SSC discards the use of all current seed data and returns a negative response with NRC 0x22 ConditionsNotCorrect.
+
+\Satisfies{SRS_SSC 255}
+
+\RequirementTag{SDD_SSC}{136}
+
+During initialization, SUM_SSC calls Cal_RandomGenerate for ECUs without HSM in order to refresh the random seed generation used for secured access. For ECUs with HSM, SUM_SSC does not call RandomGenerate operation because random seed refresh is already done by HSM SW.
+
+\Satisfies{SRS_SSC 003}
+
+\subsubsection{Generation of a Security Access Response}\label{sec:generationsecurityaccessresponse}
+
+\RequirementTag{SDD_SSC}{137}
+
+When Security Access CompareKey request is received from Dcm, SUM_SSC evaluates the SBI Unlock Flag and the MEC value.
+
+\Satisfies{SRS_SSC 256}
+
+\RequirementTag{SDD_SSC}{138}
+
+When Security Access CompareKey request is received from Dcm, and the MEC > 0x00, SUM_SSC responds positively and unlocks the requested level.
+
+\Satisfies{SRS_SSC 177}
+
+\RequirementTag{SDD_SSC}{139}
+
+When Security Access CompareKey request is received from Dcm, and the SBI_Unlock_Session_Flag is set to true, SUM_SSC responds positively and unlocks the requested level.
+
+\Satisfies{SRS_SSC 169} \Satisfies{SRS_SSC 177}
+
+\RequirementTag{SDD_SSC}{471}
+
+When Security Access CompareKey request is received from Dcm, the MEC is equal to 0x00 and the SBI_Unlock_Session_Flag is set to false,
+SUM_SSC sets NRC 0x22 if APSRKP is not completed and SecurityLevel is SSC_SEC_LEVEL_05 or SSC_SEC_LEVEL_09 or SSC_SEC_LEVEL_0B or SSC_SEC_LEVEL_0D or SSC_SEC_LEVEL_15.
+
+\Satisfies{SRS_SSC 235}
+
+\RequirementTag{SDD_SSC}{140}
+
+When Security Access CompareKey request is received from Dcm, the MEC is equal to 0x00 and the SBI_Unlock_Session_Flag is set to false, SUM_SSC calculates the 12 byte Key for the requested level and compares it to the Key received from the tester tool. 
+
+\Satisfies{SRS_SSC 257}
+
+\RequirementTag{SDD_SSC}{141}
+
+For ECUs without an HSM SUM_SSC compares the received Security Access Key with the one internally generated as follows:
+\begin{enumerate}[label=(\alph*)]
+\item Prepares a 32 byte Challenge by concatenating the sub-function byte value with the 31 byte Seed previously generated by the GetSeed function (Sub-function[1] | Seed [31]);
+\item Generates the SESSION_KEY by calling the AUTOSAR CAL Cal_MacGenerate functions with the following parameters:\newline
+Key = UNLOCK_ECU_KEY;\newline
+Key length = 16 bytes;\newline
+Data = Challenge;\newline
+Data Length = 32 bytes;\newline
+Result = SESSION_KEY;\newline
+Result Length =16 bytes;\newline
+Truncation = No.
+\item Verifies the received Key by calling the AUTOSAR CAL Cal_MacVerify functions with the following parameters:\newline
+KEY = SESSION_KEY;\newline
+KEY length = 16 bytes;\newline
+Data = 0xFF[16];\newline
+Data length = 16 bytes;\newline
+MAC to verify = Key received by Security Access CompareKey;\newline
+MAC Length = 12 bytes.
+\end{enumerate}
+
+\Satisfies{SRS_SSC 188}
+
+\RequirementTag{SDD_SSC}{142}
+
+For ECUs with an HSM SUM_SSC compares the received Security Access Key with the one internally generated as follows:
+\begin{enumerate}[label=(\alph*)]
+\item Prepares a 32 byte Challenge by concatenating the sub-function byte value with the 31 byte Seed previously generated by the GetSeed function (Sub-function[1] | Seed [31]);
+\item Generates the SESSION_KEY by calling the AUTOSAR CSM MacGenerate operation with the following parameters:\newline
+Key = UNLOCK_ECU_KEY;\newline
+Key length = 16 bytes;\newline
+Data = Challenge;\newline
+Data Length = 32 bytes;\newline
+Result = SESSION_KEY;\newline
+Result Length =16 bytes;\newline
+Truncation = No.
+\item Loads the 128-bit SESSION_KEY into the HSM RAM_KEY slot as plain text using the CSM CsmKeyManagement_<CsmKeyName> client-server port interfaces to execute the key management functions which are Csm_KeyElementSet() and Csm_KeySetValid();
+\item Verifies the received Key by calling the AUTOSAR CSM MacVerify operation with the following parameters:\newline
+KEY = SESSION_KEY (in RAM_KEY slot);\newline
+KEY length = 16 bytes;\newline
+Data = 0xFF[16];\newline
+Data length = 16 bytes;\newline
+MAC to verify = Key received by Security Access CompareKey;\newline
+MAC Length = 12 bytes.
+\end{enumerate}
+
+\Satisfies{SRS_SSC 189}
+
+\RequirementTag{SDD_SSC}{143}
+
+If the MAC verification outcome is that the received Security Access Key is equal to the one internally generated, SUM_SSC sets the unlock state indicator of the requested Security Access Level to the Unlocked state.
+
+\Satisfies{SRS_SSC 177} \Satisfies{SRS_SSC 256} \Satisfies{SRS_SSC 273}
+
+\Satisfies{SRS_SSC 275}
+
+\RequirementTag{SDD_SSC}{144}
+
+If the MAC verification outcome is that the received Security Access Key is not equal to the one internally generated or the MAC Verify operation cannot be completed properly, the unlock state indicator of the requested Security Access Level remains in the Unlocked state and SUM_SSC returns E_COMPARE_KEY_FAILED to the Dcm.
+
+\Satisfies{SRS_SSC 178}
+
+\RequirementTag{SDD_SSC}{447}
+
+If the MAC verification outcome is that the received Security Access Key is not equal to the one internally generated, the SUM_SSC notifies the SUM_SOH through the SSC_SOH_SecurityAccessError interface.
+
+\Satisfies{SRS_SSC 630} \Satisfies{SRS_SSC 631}
+
+\RequirementTag{SDD_SSC}{145}
+
+The Security Access sub-function unlock state indicator remains in the Locked state if MAC Generation or Verification, or key loading fail for any reason. SUM_SSC immediately returns a negative response to the Dcm.
+
+\Satisfies{SRS_SSC 190}
+
+\RequirementTag{SDD_SSC}{146}
+
+SUM_SSC discards the use of all current challenge and response data if MAC Generation or Verification, or key loading fail for any reason other than CSM_E_BUSY/CAL_E_BUSY.
+
+\Satisfies{SRS_SSC 191}
+
+\RequirementTag{SDD_SSC}{147}
+
+SUM_SSC retries MAC Generation and Verification, and key loading for three times on receipt of a CSM_E_BUSY/CAL_E_BUSY response.
+
+\Satisfies{SRS_SSC 192} \Satisfies{SRS_SSC 091}
+
+\subsection{Initial Reflash Flag}\label{sec:initialreflashflag}
+
+The InitialReflashFlag is designed to record the event of the first time the software is running in application after a reflash event. The InitialReflashFlag will be used as an entry condition check for Security Access Extended Reflash Levels 0x11 or 0x13 or 0x15.
+
+SUM_SSC receives the value of InitialReflashFlag when it is true from SUM_DIAG upon a successful transition to the programming session through interface DIAG_SSC_InitialReflashFlag.
+
+SUM_SSC provides a service to update the error status of InitialReflashFlag during writing into NvM to SUM_DIAG through a C/S port interface DIAG_SSC_InitialReflashFlag_WrtStatus.
+
+\RequirementTag{SDD_SSC}{150}
+
+SUM_SSC sets the InitialReflashFlag to false once the VehiclePowerMode transitions out of an OFF power mode.
+
+\Satisfies{SRS_SSC 195} \Satisfies{SRS_SSC 237}
+
+\RequirementTag{SDD_SSC}{151}
+
+SUM_SSC sets the InitialReflashFlag to false after processing any Security Access CompareKey request.
+
+\Satisfies{SRS_SSC 196}
+
+\subsection{Encrypted Session Key}
+
+The Extended Unlock Protocol described in Section~\ref{sec:extendedunlockprotocol} requires reusing the Session Key generated as part of the Challenge/Response exchange performed during ECU unlock with the Normal Unlock Protocol. For this purpose, the Session Key is encrypted and stored in NVM through the execution of the InitiateExtendedReflash RID 0x021E (see Section~\ref{sec:rid021e}). This specific Session Key is indicated as ENCRYPTED_SESSION_KEY.
+
+\RequirementTag{SDD_SSC}{152}
+
+SUM_SSC assumes that the ENCRYPTED_SESSION_KEY is stored into Secure NVM. As described in Section~\ref{sec:ipdusend_callback}, SUM_SSC manages the ENCRYPTED_SESSION_KEY through the functions \textbf{Ssc_write_encrypted_session_key}, \textbf{Ssc_is_encrypted_session_key_written}, and \textbf{Ssc_read_encrypted_session_key}.
+
+\Satisfies{SRS_SSC 203}
+
+\RequirementTag{SDD_SSC}{153}
+
+SUM_SSC restricts the access to the ENCRYPTED_SESSION_KEY only for the Security Access service implementation file, i.e. \textit{Ssc_EcuUnlock.c}.
+
+\Satisfies{SRS_SSC 204}
+
+\RequirementTag{SDD_SSC}{154}
+
+SUM_SSC sets the ENCRYPTED_SESSION_KEY into Secure NVM to all zeros once the VehiclePowerMode transitions out of an OFF power mode.
+
+\Satisfies{SRS_SSC 205} \Satisfies{SRS_SSC 238}
+
+\RequirementTag{SDD_SSC}{155}
+
+SUM_SSC sets the ENCRYPTED_SESSION_KEY into Secure NVM to all zeros after processing any Security Access CompareKey request.
+
+\Satisfies{SRS_SSC 206}
+
+\subsubsection{Encrypted Session Key Storage/Retrieval}\label{sec:sessionkeystorageretrieval}
+
+As per GM requirements \textbf{[R2]}, the Encrypted Session Key must be stored in Secure NVM.  The SSC will handle through the normal NVM process. To achieve this, the SSC requires the following three functions:
+\begin{itemize}
+\item \textbf{void Ssc_write_encrypted_session_key(const uint8* session_key)}: This function will be called when the encrypted session key needs to be written to Secure NVM. NOTE: for modules with a Csm the length will be 64 bytes, while for modules with Cal, it will be 16 bytes.
+\item \textbf{boolean Ssc_is_encrypted_session_key_written(void)}: This function shall return TRUE if the encrypted session key was correctly stored in NVM. As this will be called after a power cycle, the user shall ensure that this information is somehow available.
+\item \textbf{void Ssc_read_encrypted_session_key(uint8* session_key, uint32* length)}: This function shall return the encrypted session key and the length of the stored key. NOTE: for modules with a Csm the length will be 64 bytes, while for modules with Cal, it will be 16 bytes.
+\end{itemize}
+
+\subsection{Initial Security Access Level Passed}\label{sec:initialsecurityaccess}
+
+\RequirementTag{SDD_SSC}{156}
+
+SUM_SSC supports the InitialSecurityAccessLevelPassed as one byte containing the initial security access level passed before the InitiateExtendedReflash RID request. The InitialSecurityAccessLevelPassed can assume three values: 0x02 when the Security Access Level 0x01 is unlocked, 0x04 when the Security Access Level 0x03 is unlocked, 0x06 when the Security Access Level 0x05 is unlocked.
+
+\Satisfies{SRS_SSC 207}
+
+\RequirementTag{SDD_SSC}{158}
+
+SUM_SSC restricts the access to the InitialSecurityAccessLevelPassed only for the Security Access service implementation file, i.e. \textit{Ssc_EcuUnlock.c}.
+
+\Satisfies{SRS_SSC 209} \Satisfies{SRS_SSC 212} \Satisfies{SRS_SSC 213}
+
+\RequirementTag{SDD_SSC}{159}
+
+SUM_SSC sets the InitialSecurityAccessLevelPassed into Secure NVM to 0xFF once the VehiclePowerMode transitions out of an OFF power mode.
+
+\Satisfies{SRS_SSC 210} \Satisfies{SRS_SSC 239}
+
+\RequirementTag{SDD_SSC}{160}
+
+SUM_SSC sets the InitialSecurityAccessLevelPassed into Secure NVM to 0xFF after processing any Security Access CompareKey request.
+
+\Satisfies{SRS_SSC 211}
+
+\subsection{RID 0x021E: Diagnostic Initiate Extended Reflash}\label{sec:rid021e}
+
+SUM_SSC includes the InitiateExtendedReflash Routine Identifier 0x021E within the Ecu Unlock functionality, indeed it is implemented within the source file \textit{EcuUnlock.c}.
+
+\RequirementTag{SDD_SSC}{161}
+
+SUM_SSC reads Security Access Level from Dcm and allows the execution of the InitiateExtendedReflash RID only if the Security Access Level 0x01 or 0x03 or 0x05 is unlocked.
+
+\Satisfies{SRS_SSC 197}
+
+\RequirementTag{SDD_SSC}{162}
+
+SUM_SSC allows the execution of the InitiateExtendedReflash RID only if the VehiclePowerMode is OFF.
+
+\Satisfies{SRS_SSC 198}
+
+\RequirementTag{SDD_SSC}{163}
+
+If Security Access Level 0x01 or 0x03 or 0x05 is unlocked during the current diagnostic session and the current VehiclePowerMode is in the OFF state, the InitiateExtendedReflash RID stores the InitialSecurityAccessLevelPassed byte in Secure NVM.
+
+\Satisfies{SRS_SSC 200}
+
+\RequirementTag{SDD_SSC}{165}
+
+If Security Access Level 0x01 or 0x03 or 0x05 is unlocked during the current diagnostic session and the current VehiclePowerMode is in the OFF state, the InitiateExtendedReflash RID encrypts the SESSION_KEY in ECUs without an HSM as follows:
+\begin{enumerate}[label=(\alph*)]
+\item Retrieves the current SESSION_KEY in Secure RAM;
+\item Encrypts the SESSION_KEY by calling the AUTOSAR CAL Cal_SymEncrypt functions with the following parameters:\newline
+Key = UNLOCK_ECU_KEY;\newline
+Key length = 16 bytes;\newline
+Data = SESSION_KEY;\newline
+Data Length = 16 bytes;\newline
+Result = ENCRYPTED_SESSION_KEY;\newline
+Result Length =16 bytes;\newline
+Truncation = No.
+\end{enumerate}
+
+\Satisfies{SRS_SSC 199} \Satisfies{SRS_SSC 201}
+
+\RequirementTag{SDD_SSC}{166}
+
+If Security Access Level 0x01 or 0x03 or 0x05 is unlocked during the current diagnostic session and the current VehiclePowerMode is in the OFF state, the InitiateExtendedReflash RID encrypts the SESSION_KEY in ECUs with an HSM as follows:
+\begin{enumerate}[label=(\alph*)]
+\item Retrieves the current SESSION_KEY in Secure RAM;
+\item Loads the 128-bit SESSION_KEY into the HSM RAM_KEY slot as plain text using the CSM CsmKeyManagement_<CsmKeyName> client-server port interfaces to execute the key management functions which are Csm_KeyElementSet() and Csm_KeySetValid();
+\item Encrypts the SESSION_KEY using the CSM CsmKeyManagement_<CsmKeyName> client-server port interfaces to execute the key management function Csm_KeyElementGet(). The exported key is known as the ENCRYPTED_SESSION_KEY;
+\item Store the ENCRYPTED_SESSION_KEY in Secure NVM.
+\end{enumerate}
+
+\Satisfies{SRS_SSC 199} \Satisfies{SRS_SSC 202}
+
+\RequirementTag{SDD_SSC}{167}
+
+When providing a positive response to Dcm, SUM_SSC populates the Routine Status record for the InitiateExtendedReflash RID with one byte that could assume the following values:
+\begin{itemize}
+\item [--] 0x00 = InitiateExtendedReflash Success, when the InitiateExtendedReflash RID has been successfully completed;
+\item [--] 0x01 – 0x0F = SECP Error codes obtained from SECPError_Notification interface, when Csm_KeyElementGet, Csm_KeyElementSet or Csm_KeySetValid operations return an error;
+\item [--] 0x11 = InitiateExtendedReflash General Error, for any other error occurred.
+\end{itemize}
+
+\Satisfies{SRS_SSC 1022}
+
+\RequirementTag{SDD_SSC}{168}
+
+If VehiclePowerMode is not OFF, or the InitialSecurityAccessLevelPassed byte contains an unexpected value, or the retrieval of SESSION_KEY failed for any reason, SUM_SSC returns a negative response to Dcm with the NRC 0x22 ConditionsNotCorrect.
+
+\Satisfies{SRS_SSC 1022}
+
+\subsection{Extended Unlock Protocol}\label{sec:extendedunlockprotocol}
+
+\RequirementTag{SDD_SSC}{169}
+
+The Extended Unlock Protocol defines the procedure to transact the Security Access sub-functions 0x11, 0x13, and 0x15. The whole procedure is not reported here as most of the steps are out of scope for SUM_SSC (see \textbf{[R2]}). The most relevant steps for SUM_SSC before executing Security Access request for Level 0x11 or 0x13 or 0x15 are: (i) unlock the appropriate Security Access Level (0x01 or 0x03 or 0x05) and (ii) complete the InitiateExtendedReflash RID.
+
+\Satisfies{SRS_SSC 193} \Satisfies{SRS_SSC 201} \Satisfies{SRS_SSC 202}
+
+\RequirementTag{SDD_SSC}{170}
+
+SUM_SSC rejects Security Access GetSeed request for sub-function 0x11 or 0x13 or 0x15 with NRC 0x22 ConditionsNotCorrect if the VehiclePowerMode is not currently in the OFF state.
+
+\Satisfies{SRS_SSC 214} \Satisfies{SRS_SSC 215}
+
+\RequirementTag{SDD_SSC}{171}
+
+SUM_SSC rejects Security Access CompareKey request for sub-function 0x12 or 0x14 or 0x16 with a negative response if the VehiclePowerMode is not currently in the OFF state.
+
+\Satisfies{SRS_SSC 214} \Satisfies{SRS_SSC 216}
+
+\RequirementTag{SDD_SSC}{172}
+
+SUM_SSC proceeds with Challenge/Response exchange as defined in Section~\ref{sec:gensfsa111315} and Section~\ref{sec:gensfsa121416} only if all the following conditions are true:
+\begin{enumerate}
+\item	The InitialReflashFlag is TRUE; AND
+\item	ENCRYPTED_SESSION_KEY is stored; AND
+\item	The stored InitialSecurityAccessLevelPassed byte is the appropriate byte for the Security Access requestSeed sub-function requested:
+\begin{itemize}
+\item [--] InitialSecurityAccessLevelPassed byte of 0x02 matches with a Security Access requestSeed subfunction of 0x11
+\item [--] InitialSecurityAccessLevelPassed byte of 0x04 matches with a Security Access requestSeed subfunction of 0x13
+\item [--] InitialSecurityAccessLevelPassed byte of 0x06 matches with a Security Access requestSeed subfunction of 0x15
+\end{itemize}
+\end{enumerate}
+
+\Satisfies{SRS_SSC 217}
+
+\RequirementTag{SDD_SSC}{173}
+
+SUM_SSC responds with the seed defined for the Normal Unlock Protocol (Section~\ref{sec:gensecurityaccessseed}) if the conditions above are not met.
+
+\Satisfies{SRS_SSC 218}
+
+\subsubsection{Generation of a Seed for Security Access Sub-function 0x11, 0x13, and 0x15}\label{sec:gensfsa111315}
+
+\RequirementTag{SDD_SSC}{174}
+
+Upon receipt of Security Access GetSeed request for sub-function 0x11 or 0x13 or 0x15, if the conditions defined in \$SDD_SSC 172 are met, SUM_SSC generates a 31 byte Seed by concatenating the 16 byte ECU_ID with 15 bytes of 0xFF (ECU_ID[16] | 0xFF[15]).
+
+\Satisfies{SRS_SSC 219}
+
+\subsubsection{Generation of a Response for Security Access Sub-function 0x12, 0x14, and 0x16}\label{sec:gensfsa121416}
+
+\RequirementTag{SDD_SSC}{175}
+
+When Security Access CompareKey request for sub-function 0x12 or 0x14 or 0x16 is received from Dcm, if the conditions defined in \$SDD_SSC 172 are met and the Seed previously transmitted to the tester tool has been generated as defined in Section~\ref{sec:gensfsa111315}, in ECUs without an HSM SUM_SSC compares the received Key with the one internally generated as follows:
+\begin{enumerate}[label=(\alph*)]
+\item	Retrieves the ENCRYPTED_SESSION_KEY previously stored in secure NVM by RID InitiateExtendedReflash;
+\item	Decrypts the SESSION_KEY by calling the AUTOSAR CAL Cal_SymDecrypt functions with the following parameters:\newline
+Key = UNLOCK_ECU_KEY;\newline
+Key length = 16 bytes;\newline
+Data = ENCRYPTED_SESSION_KEY;\newline
+Data Length = 16 bytes;\newline
+Result = SESSION_KEY;\newline
+Result Length =16 bytes;\newline
+Truncation = No.
+\item Verifies the received Key by calling the AUTOSAR CAL Cal_MacVerify functions with the following parameters:\newline
+KEY = SESSION_KEY;\newline
+KEY length = 16 bytes;\newline
+Data = 0xFE[16];\newline
+Data length = 16 bytes;\newline
+MAC to verify = Key received by Security Access CompareKey;\newline
+MAC Length = 12 bytes.
+\end{enumerate}
+
+\Satisfies{SRS_SSC 220}
+
+\RequirementTag{SDD_SSC}{176}
+
+When Security Access CompareKey request for sub-function 0x12 or 0x14 or 0x16 is received from Dcm, if the conditions defined in \$SDD_SSC 172 are met and the Seed previously transmitted to the tester tool has been generated as defined in Section~\ref{sec:gensfsa111315}, in ECUs with an HSM SUM_SSC compares the received Key with the one internally generated as follows:
+\begin{enumerate}[label=(\alph*)]
+\item	Retrieves the ENCRYPTED_SESSION_KEY previously stored in secure NVM by RID InitiateExtendedReflash;
+\item	Loads the ENCRYPTED_SESSION_KEY into the RAM_KEY slot using the CSM CsmKeyManagement_<CsmKeyName> client-server port interface to execute the key management functions which are Csm_KeyElementGet() and Csm_KeySetValid() for specific key slot;
+\item	Verifies the received Key by calling the AUTOSAR CSM MacVerify operation with the following parameters:\newline
+KEY = SESSION_KEY (in RAM_KEY slot);\newline
+KEY length = 16 bytes;\newline
+Data = 0xFE[16];\newline
+Data length = 16 bytes;\newline
+MAC to verify = Key received by Security Access CompareKey;\newline
+MAC Length = 12 bytes.
+\end{enumerate}
+
+\Satisfies{SRS_SSC 221}
+
+\RequirementTag{SDD_SSC}{177}
+
+When Security Access CompareKey request for sub-function 0x12 or 0x14 or 0x16 is received from Dcm, if the conditions defined in \$SDD_SSC 172 are not met and the Seed previously transmitted to the tester tool has been generated as defined in Section~\ref{sec:generationsecurityaccessresponse}, SUM_SSC compares the received Key with the one internally generated as defined in Section~\ref{sec:generationsecurityaccessresponse}.
+
+\Satisfies{SRS_SSC 236}
+
+\RequirementTag{SDD_SSC}{178}
+
+When Security Access CompareKey request for sub-function 0x12 or 0x14 or 0x16 is received from Dcm, if the conditions defined in \$SDD_SSC 172 are not met and the Seed previously transmitted to the tester tool has been generated as defined in Section~\ref{sec:gensfsa111315}, SUM_SSC returns a negative response.
+
+\Satisfies{SRS_SSC 236}
+
+\section{Assembly Plant and Service Regional Key Provisioning - APSRKP}
+
+\RequirementTag{SDD_SSC}{481}
+
+SUM\_SSC provides the application level support for the ECU regionalization at GM Assembly Plants and at Service Station (APSRKP) as described in \textbf{[R10]}.
+
+\Satisfies{SRS_SSC 715}
+
+\RequirementTag{SDD_SSC}{482}
+
+The support of APSRKP is optional and it is enabled/disabled through a configuration parameter implemented in SscGeneral container. SUM\_SSC provides four additional configuration parameters in the sub-container 
+SscConfigSet/SscAPSRKP for configuring the code flash addresses of CysInfo Block A and CysInfo Block B, the memory address of the Default Root Public Key - Region 0 within the APSRKP Boot Info Block, and the microcontroller flash page size configuration (Ssc\_Microcontrollers\_Flash\_Page\_Size) for CysInfoBlock structure sizing compatibility with FBL requirements.
+
+\Satisfies{SRS_SSC 716} \Satisfies{SRS_SSC 717} \Satisfies{SRS_SSC 1193}
+
+SUM\_SSC implements various data structures, through the variable Ssc\_APSRKP\_StartMemoryAddress, for mapping the information from the valid Cys Info Block and the Default Root Public Key Regions within the APSRKP Boot Info Block as specified in Tables 52 to 54 of \textbf{[R6]}.
+
+\RequirementTag{SDD_SSC}{483}
+
+All data read from CyS Info Blocks and stored in RAM for later use are stored only in Secure RAM.
+
+\Satisfies{SRS_SSC 757}
+
+\RequirementTag{SDD_SSC}{484}
+
+During initialization, SUM\_SSC accesses to the configured code flash addresses and validates the information of the Cys Info Blocks as described in \textbf{[R10]} and as depicted in Diagram~\ref{diagram:generated/diagrams/sequenceInitializeAPSRKPInfo} and Diagram~\ref{diagram:generated/diagrams/sequenceReadAPSRKPInfo}. 
+
+\UMLDiagramModified{generated/diagrams/sequenceInitializeAPSRKPInfo}{Initialization of APSRKP Info sequence diagram. If the field Region Info Valid of the Cys Info Block is valid (equals 0x55), SUM\_SSC reads the Cys Info Block information (Diagram~\ref{diagram:generated/diagrams/sequenceReadAPSRKPInfo}).}{.55}
+
+\UMLDiagramModified{generated/diagrams/sequenceReadAPSRKPInfo}{Read APSRKP data from valid Cys Info Block sequence diagram.}{.55}
+
+\Satisfies{SRS_SSC 718} \Satisfies{SRS_SSC 719} \Satisfies{SRS_SSC 758}
+
+APSRKP data extracted during SUM\_SSC initialization are used by the DIDs, DTCs and RIDs described in the following sub-sections. \\ 
+
+Additionally, APSRKP data impacts already existing functionalities such as RID 0x0200 (\ref{subsec:RID0x0200}) and ECU Unlock (\ref{subsec:ECUUnlockFunctionality}). Please refer to the corresponding sections for further details.
+
+
+\subsection{APSRKP Related DIDs} 
+\label{sec:APSRKPRelatedDIDs}
+\subsubsection{DID 0xE0B1}
+
+\RequirementTag{SDD_SSC}{466}
+
+SUM\_SSC exports the Key Provisioning Unique Identifier (KPUID) of an ECU. \\\\The KPUID is a 16 byte value which is generated and stored to 
+identify each ECU that supports APS Key Provisioning.
+Through operation invoked events the KPUID is passed to the DCM. Two Runnables are used:
+
+- \textbf{Runnable_SSC_KeyProvisioningUniqueIdentifier_ReadData} to pass 16 byte value to DCM.\\
+- \textbf{Runnable_SSC_KeyProvisioningUniqueIdentifier_CheckRead} to allow the read
+
+\Satisfies{SRS_SSC 761} \Satisfies{SRS_SSC 762} \Satisfies{SRS_SSC 721}
+
+\subsubsection{DID 0xE0B2}
+
+\RequirementTag{SDD_SSC}{467}
+
+SUM\_SSC exports the ECU ID Extension which is a 16 byte value that represents an extension of the ECU Identifier.
+Through operation invoked events the KPUID is passed to the DCM. Two Runnables are used:
+
+- \textbf{Runnable_SSC_ECUIDExtension_ReadData} to pass 16 byte value to DCM.\\
+- \textbf{Runnable_SSC_ECUIDExtension_CheckRead} to allow the read
+
+\Satisfies{SRS_SSC 750} \Satisfies{SRS_SSC 721} \Satisfies{SRS_SSC 763}
+
+\subsubsection{DID 0xE0B3}
+
+\RequirementTag{SDD_SSC}{477}
+
+SUM\_SSC exports the Root Public Key Hash and the MAC of the Root Public Key Hash. 
+Through operation invoked events, the SUM\_SSC passes the Root Public Key Hash and the Root Public Key Hash MAC to the DCM. It uses three runnables:
+
+-\textbf{RE\_SSC\_DID\_0xE0B3\_RootPublicKeyHash\_ReadData}: to pass the Root Public Key Hash
+
+-\textbf{RE\_SSC\_DID\_0xE0B3\_MessageAuthenticationCode\_ReadData}: to pass the MAC of the Root Public Key Hash
+
+-\textbf{RE\_SSC\_DID\_0xE0B3\_CheckRead}: to allow the read
+
+\Satisfies{SRS_SSC 764}\Satisfies{SRS_SSC 772}
+
+\RequirementTag{SDD_SSC}{478}
+
+Provided that the user properly configures the Csm BsW module, SUM\_SSC computes the Root Public Key Hash as:
+\begin{itemize}
+\item the 32-byte SHA-256 hash of the 15 default root public keys (including padding zeros), if the Region is Default
+\item the 32-byte SHA-256 hash of the root public key (including padding zeros) in the valid CyS Info Block, if the region is not Default.
+\end{itemize}
+
+\Satisfies{SRS_SSC 765} \Satisfies{SRS_SSC 766} \Satisfies{SRS_SSC 767}
+
+\RequirementTag{SDD_SSC}{479}
+
+Provided that the user properly configures the Csm BsW module, SUM\_SSC computes the MAC of the Root Public Key Hash as the AES-128 CMAC of the Hash described above. 
+SUM\_SSC calculates the key used to perform this operation as the AES-128 CMAC of the Root Hash KDF Input.
+
+\Satisfies{SRS_SSC 768} \Satisfies{SRS_SSC 769}
+
+\RequirementTag{SDD_SSC}{480}
+
+In turn, SUM\_SSC uses the EcuUnlock key to compute the MAC of the Root Hash KDF Input, and it loads the generated key in the Ram Key slot. 
+
+The Root Hash KDF Input is composed of the following bytes:
+
+0x015250554B4841534800 || ECU_ID || 0x494543530080
+
+\Satisfies{SRS_SSC 769}\Satisfies{SRS_SSC 770} \Satisfies{SRS_SSC 771}
+
+
+\subsubsection{DID 0xE0B4}
+\label{sec:didE0B4}
+\RequirementTag{SDD_SSC}{472}
+
+It shall export the APS Regional Key Provisioning Supported (APSRKPS) value, APS Regional Key Provisioning Complete (APSRKPC) flag and APSRKP Region.
+Must be supported by all ECU. 
+Through operation invoked events the APSRKP data are passed to the DCM. Six Runnables (two per each variable) are used:
+
+- \textbf{RE_DID_0xE0B4_ASPRegionalKeyProvisioningStatus_ReadData_<DcmDspDidSignal.shortName of APSRKPS} to pass APSRKPS value to DCM.\\
+- \textbf{RE_DID_0xE0B4_ASPRegionalKeyProvisioningStatus_ReadData_<DcmDspDidSignal.shortName of APSRKPC_flag>} to pass APSRKPC\_flags value to DCM.\\
+- \textbf{RE_DID_0xE0B4_ASPRegionalKeyProvisioningStatus_ReadData_<DcmDspDidSignal.shortName of APSRKP_Region>} to pass APSRKP\_Region value to DCM.\\
+- \textbf{RE_DID_0xE0B4_ASPRegionalKeyProvisioningStatus_CheckRead_<DcmDspDidSignal.shortName of APSRKPS} to allow the read APSRKPS\_flags value.\\
+- \textbf{RE_DID_0xE0B4_ASPRegionalKeyProvisioningStatus_CheckRead_<DcmDspDidSignal.shortName of APSRKPC_flag>} to allow the read APSRKPC\_flags value.\\
+- \textbf{RE_DID_0xE0B4_ASPRegionalKeyProvisioningStatus_CheckRead_<DcmDspDidSignal.shortName of APSRKP_Region>} to allow the read APSRKP\_Region value.\\
+
+\Satisfies{SRS_SSC 773}
+
+\subsubsection{DID 0xE0C6}
+\label{sec:didE0C6}
+
+\RequirementTag{SDD_SSC}{616}
+
+SUM\_SSC exports the Secure Boot Status via UDS diagnostics. The Secure Boot Status is obtained from the Hardware Security Module (HSM) via the RTE interface. Two runnables are used:
+
+- \textbf{RE\_DID\_0xE0C6\_SecureBootStatus\_CheckRead}: Validates that the HSM can provide the secure boot status. This runnable queries the HSM using the \textit{GetHWIO\_e\_SP\_SecureBootStatus} interface and checks the command state. If the validation is successful, the HSM data is also retrieved.\\
+- \textbf{RE\_DID\_0xE0C6\_SecureBootStatus\_ReadData}: If the validation is successful in the CheckRead runnable, retrieved data is formatted as the 5-byte secure boot status data for DCM as follows:
+\begin{itemize}
+\item Byte 0: SB Initialized State
+\item Byte 1: SB Bootloader Status
+\item Byte 2: SB Stage Status
+\item Bytes 3-4: Failed Module ID in big-endian format
+\end{itemize}
+
+\Satisfies{SRS_SSC 1208}
+
+\RequirementTag{SDD_SSC}{617}
+
+If the HSM reports any error or is unable to process the request, SUM\_SSC responds with Negative Response Code (NRC) 0x31 (Request Out of Range) in the CheckRead operation. The HSM command states are evaluated as follows:
+\begin{itemize}
+\item \textbf{SSC\_GHSM\_SP\_CMD\_STATE\_COMPLETE}: HSM data is valid, returns E\_OK. ReadData can be executed
+\item \textbf{SSC\_GHSM\_SP\_CMD\_STATE\_BUSY\_OK}: HSM is processing, returns E\_PENDING
+\item Any other state or RTE call failure: Returns E\_NOT\_OK with NRC 0x31
+\end{itemize}
+
+\Satisfies{SRS_SSC 1209}
+
+\subsection{APSRKP Related DTCs}
+\label{sec:APSRKPRelatedDTCs}
+
+\subsubsection{Handling of DTC U198C_54}
+\label{section:handle_dtc198C_54}
+\RequirementTag{SDD_SSC}{487}
+
+All ECUs supporting APSRKP shall be able to support the DTC U198C_54. 
+In case the DTC U198C_54 is supported, the runnable to perform checking the DTC U198C_54 is triggered every second, provided that no other value is configured for the parameter SscGeneral/SscDTC_U198xTestFrequency.
+
+\Satisfies{SRS_SSC 785}
+
+The DTC U198C_54 “Primary Security Information Missing” is set if the following conditions are met:
+
+\RequirementTag{SDD_SSC}{485}
+\begin{itemize}
+	\item The APS Regional Key Provisioning has not been successfully completed (APSRKPC flag is False) 
+	\item and the MEC is set to 0x00.
+
+\Satisfies{SRS_SSC 721} \Satisfies{SRS_SSC 753} \Satisfies{SRS_SSC 786}
+\end{itemize}
+
+SUM_SSC performs the check (and the notification) only if the preconditions that it can check are met, the other checks of the Test Enable Criteria are performed by the SUM_ERRH when it receives the notification.
+
+
+The SSC notifies the result of the check to the SUM_ERRH through the interface \textit{SSC_ERRH_DTC_198C_54_Status}. 
+
+\subsubsection{DTC U198C_8A}
+\label{sec:DTC198C_8A}
+
+\RequirementTag{SDD_SSC}{489}\\
+SSC checks the DTC U198C\_8A at a periodicity configurable through the configuration parameter Ssc/SscGeneral/SscDTC\_U198xTestFrequency (default value: 1 second). 
+At each periodic check, SSC verifies if the Test Enable Criteria are met by comparing the Vehicle APSRKP Region with the ECU APSRKP Region.
+\Satisfies{SRS_SSC 787}
+
+\RequirementTag{SDD_SSC}{503}\\
+SSC reads the Vehicle APSRKP Region from the Ethernet Diagnostic Gateway via the RTE interface.\\
+\Satisfies{SRS_SSC 720} \Satisfies{SRS_SSC 731} \Satisfies{SRS_SSC 787} \Satisfies{SRS_SSC 1201}
+
+\RequirementTag{SDD_SSC}{490}\\
+The Test Enable Criteria performed on SSC side are:
+\begin{itemize}
+	\item Vehicle APSRKP Region is successfully read from RTE (RTE\_E\_OK);
+	\item APSRKPC flag is true.
+\end{itemize}
+\Satisfies{SRS_SSC 787}
+
+\RequirementTag{SDD_SSC}{491}\\
+On SSC side, the test is considered passed if the Vehicle APSRKP Region is equal to the ECU APSRKP Region. If they differ, the test fails.\\
+\Satisfies{SRS_SSC 720} \Satisfies{SRS_SSC 787} \Satisfies{SRS_SSC 731} \Satisfies{SRS_SSC 1201}
+
+\RequirementTag{SDD_SSC}{492}\\
+SSC notifies ERRH through the S/R port interface PP\_SSC\_ERRH\_DTC\_198C\_8A\_Status about the result of the test performed on SSC side. The notification contains:
+\begin{itemize}
+	\item TRUE: if Vehicle APSRKP Region does not match ECU APSRKP Region (test fail);
+	\item FALSE: if Vehicle APSRKP Region matches ECU APSRKP Region (test pass).
+\end{itemize}
+The rest of the Test Enable Criteria are checked on ERRH side.\\
+\Satisfies{SRS_SSC 721} \Satisfies{SRS_SSC 787}
+
+\subsubsection{DTC U198C_49}
+\label{section:DTC_U198C_49}
+\RequirementTag{SDD_SSC}{597}
+
+All ECUs supporting APSRKP or FSKA shall be able to support the DTC U198C_49 (Primary Security Information Internal Electronic Failure). 
+This DTC is managed by the ERRH. The role of the SSC module is to calculate the KP_Keys_Provisioned_flag and transmit it every 1s to the ERRH, via the SSC_SSFM_KPKeysProvisioned port interface, as this flag is used for the failure/pass criteria of DTC U198C 49.
+
+\Satisfies{SRS_SSC 1163} \Satisfies{SRS_SSC 1164} \Satisfies{SRS_SSC 1165}
+
+\subsection{APSRKP Related RIDs}
+\label{sec:APSRKPRelatedRIDs}
+\subsubsection{RID 0x0613 - Root Public Key Update}
+\label{section:handle_rid0613}
+\RequirementTag{SDD_SSC}{502}\\
+In particular, the RID 0x0613 is enabled support only when APSRKP is supported.
+\Satisfies{SRS_SSC 799}
+
+\RequirementTag{SDD_SSC}{494}\\
+The RID 0x0613 will provide the 153 bytes in totally of the root update record information to the ECU as following information:
+\begin{itemize}
+	\item ECU ID: 16 Bytes.
+	\item Record Type: 2 Bytes.
+	\item Region: 1 Byte.
+	\item Root Update Cnt: 4 Bytes.
+	\item Root and Verification Data Length: 2 Bytes.
+	\item Root Public Key Data Buffer includes:
+		\item [--] Root Public Key: 32 Bytes.
+		\item [--] Root Signature: 64 Bytes.
+		\item [--] MAC for HSM Authentication: 16 Bytes.
+		\item [--] MAC for Host Authentication: 16 Bytes.
+\end{itemize}
+\Satisfies{SRS_SSC 721} \Satisfies{SRS_SSC 722} \Satisfies{SRS_SSC 802}
+
+\RequirementTag{SDD_SSC}{495}\\
+SUM\_SSC shall only verify the ECU ID and MAC for Host Authentication in the root update record. Through operation invoked events that is triggered by a call from DCM, SUM\_SSC uses the runnable \textbf{RE\_SSC\_RID\_0613\_RootPublicKey\_Update} to handle these verfications when .
+
+\Satisfies{SRS_SSC 789} \Satisfies{SRS_SSC 798} \Satisfies{SRS_SSC 800}
+
+When received the request RID 0x0613, a RAM buffer will be preapred by SUM\_SSC to store totally 153 bytes of root update record.
+
+\RequirementTag{SDD_SSC}{497}\\
+\textbf{Verify ECU ID:} If the ECU ID is not equal to the stored ECU ID then the RID 0x0613 will be rejected, SUM\_SSC erases the record from RAM and set the Root Puclic Key Update Status to SSC_RID_0613_ECU_ID_MISMATCH (0x07) then reponses to Tester.
+
+\Satisfies{SRS_SSC 791} \Satisfies{SRS_SSC 796} \Satisfies{SRS_SSC 797} 
+
+\RequirementTag{SDD_SSC}{498}\\
+\textbf{Verify MAC for Host Authentication:} The SUM\_SSC shall do the following verification steps to guagrantee the authenticity of the root update record:
+
+\begin{itemize}
+
+	\item SUM\_SSC uses the EcuUnlock key to compute the MAC of the RPK UPDATE KDF INPUT based on the algorithm of the AES-128 CMAC.
+	
+	\item SUM\_SSC loads the generated key in the RAM Key slot.
+
+	\item SUM\_SSC generates an AES-128 CMAC of the records in the root update record (except MAC for Host Authentication record) using the RAM Key.
+
+	\item SUM\_SSC verifies that the generated MAC in the previous step whether matches the MAC for Host Authentication which received from RID.
+	
+\end{itemize}
+\Satisfies{SRS_SSC 792} \Satisfies{SRS_SSC 793} \Satisfies{SRS_SSC 800}
+
+\RequirementTag{SDD_SSC}{501}\\
+If there is any failure of MAC generation, Key load and MAC verification request, the SUM\_SSC shall update the Root Puclic Key Update Status to SSC_RID_0613_HSM_COMMAND_PROCESS_ERROR (0x16) then reponses to Tester.
+
+\Satisfies{SRS_SSC 796} \Satisfies{SRS_SSC 797} 
+
+\RequirementTag{SDD_SSC}{500}\\
+If the MAC for Host Authentication is not matches to the appropriate one that provided in RID 0x0613 leads to the verification is not successfully then the ECU shall reject and erase the root update record and set the Root Public Key Update Status to RSSC_RID_0613_HOST_MAC_VERIFY_FAILED (0x0A) then responses to Tester.
+
+\Satisfies{SRS_SSC 794} \Satisfies{SRS_SSC 796} \Satisfies{SRS_SSC 797} 
+
+\RequirementTag{SDD_SSC}{496}\\
+If SUM\_SSC verifys that is a valid root update record (based on verified ECU ID and MAC for Host Authentication) then the root update record shall be stored in an area of NVM accessible by the host bootloader.
+
+If the request writing of SUM\_SSC to NVM module in BSW is accepted then SUM\_SSC shall be update the Root Puclic Key Update Status to SSC_RID_0613_PROVISONED_SUCCESS (0x00) then reponses to Tester, this mean that the RID 0x0613 is completely handled and the Root Public Key is successfully updated.
+
+\Satisfies{SRS_SSC 790} \Satisfies{SRS_SSC 796} \Satisfies{SRS_SSC 797} 
+
+\RequirementTag{SDD_SSC}{493}\\
+Howerver, if there is any failure during request the NVM writes, SUM\_SSC shall reject the RID 0x0613, erases RAM and update the Root Puclic Key Update Status to SSC_RID_0613_NVM_MEMORY_ERROR (0x13) then reponses to Tester.
+
+\Satisfies{SRS_SSC 796} \Satisfies{SRS_SSC 797} 
+
+\RequirementTag{SDD_SSC}{499}\\
+The RPK UPDATE KDF INPUT is composed of the following 32 bytes:
+0x015250554B5F55504400 || ECU_ID || 0x494543530080
+
+\Satisfies{SRS_SSC 795}
+
+
+\section{Additional Authentication of Soft Parts}
+\label{sec:additional_auth_softpart}
+\subsection{Additional Authentication Flag Handling}
+\label{section:handle_AdditionalAuthFlag}
+\RequirementTag{SDD_SSC}{504}\\
+The AdditionalAuthFlag is used by the ECU software components (e.g., host bootloader) responsible for updating the ECU soft parts to determine if additional authentication data is required to verify the authenticity of the digital signatures associated with the soft part update.
+
+\Satisfies{SRS_SSC 810} \Satisfies{SRS_SSC 817} \Satisfies{SRS_SSC 822}
+
+\RequirementTag{SDD_SSC}{505}\\
+The AdditionalAuthFlag shall be implemented as one bit and stored in secured RAM before storing into secured NVM that is accessible by the host bootloader prior to the next shutdown and/or transition to the bootloader.
+
+\Satisfies{SRS_SSC 813} \Satisfies{SRS_SSC 815} \Satisfies{SRS_SSC 816} \Satisfies{SRS_SSC 820} \Satisfies{SRS_SSC 821}
+
+\RequirementTag{SDD_SSC}{506}\\
+The AdditionalAuthFlag shall be supported independently of ASPRKP.
+
+\Satisfies{SRS_SSC 819}
+
+% \RequirementTag{SDD_SSC}{507}\\     TO DO: add the SRS_SSC 1187 once satisfied  
+%The initial value of AdditionalAuthFlag shall be set to 0x00 in the function \textbf{Ssc\_EcuUnlock\_Init()} called by SUM\_SSC.
+
+
+\RequirementTag{SDD_SSC}{508}\\
+\textbf{The AdditionalAuthFlag shall be set to 0x00} by SUM\_SSC upon receiving a response from the tool if the MEC is greater than zero or the SBI_Unlock_Session_Flag is TRUE.
+
+\Satisfies{SRS_SSC 825}
+
+\RequirementTag{SDD_SSC}{509}\\
+In particular, when ECU recieves a response from the Tester, SUM\_SSC shall generate and do verify the intenally Security Access Response based on the procedure described in Section~\ref{sec:generationsecurityaccessresponse} to compare to the recieved respeone from Tester.
+
+\textbf{The AdditionalAuthFlag shall be set to 0x00} by SUM\_SSC, if the comparasion is successfully it means that the calculated Security Access Response that matches the response provided by the Tester tool with normal security request level (the most significant bit of the challenge is NOT set).
+
+\Satisfies{SRS_SSC 818} \Satisfies{SRS_SSC 826}
+
+\RequirementTag{SDD_SSC}{510}\\
+If the comparasion is NOT successfully it means that the calculated Security Access Response that does not match the response provided by the Tester tool with normal security request level (the most significant bit of the challenge is NOT set) then SUM\_SSC shall generate the new session key with the most significant bit of the challenge set (e.g 0x27 0x81 if the normal request seed level is 0x27 0x01) follow the procedure as below:
+
+\Satisfies{SRS_SSC 818} \Satisfies{SRS_SSC 827}
+
+\RequirementTag{SDD_SSC}{511}\\
+For ECUs without an HSM SUM_SSC compares the received Security Access Key with the one internally generated by function \textbf{Ssc\_EcuUnlock\_CompareKey} as follows:
+\begin{enumerate}[label=(\alph*)]
+\item Prepares a 32 byte Challenge by concatenating the sub-function byte value with the 31 byte Seed previously generated by the GetSeed function (Sub-function[1] | Seed [31]);\
+\item Set the most significant bit of challenge to 1.
+\item Generates the SESSION_KEY by calling the AUTOSAR CAL Cal_MacGenerate functions with the following parameters:\newline
+Key = UNLOCK_ECU_KEY;\newline
+Key length = 16 bytes;\newline
+Data = Challenge;\newline
+Data Length = 32 bytes;\newline
+Result = SESSION_KEY;\newline
+Result Length =16 bytes;\newline
+Truncation = No.
+\item Verifies the received Key by calling the AUTOSAR CAL Cal_MacVerify functions with the following parameters:\newline
+KEY = SESSION_KEY;\newline
+KEY length = 16 bytes;\newline
+Data = 0xFF[16];\newline
+Data length = 16 bytes;\newline
+MAC to verify = Key received by Security Access CompareKey;\newline
+MAC Length = 12 bytes.
+\end{enumerate}
+
+\Satisfies{SRS_SSC 828}
+
+\RequirementTag{SDD_SSC}{512}\\
+For ECUs with an HSM SUM_SSC compares the received Security Access Key with the one internally generated as follows:
+\begin{enumerate}[label=(\alph*)]
+\item Prepares a 32 byte Challenge by concatenating the sub-function byte value with the 31 byte Seed previously generated by the GetSeed function (Sub-function[1] | Seed [31]);
+\item Set the most significant bit of challenge to 1.
+\item Generates the SESSION_KEY by calling the AUTOSAR CSM MacGenerate operation with the following parameters:\newline
+Key = UNLOCK_ECU_KEY;\newline
+Key length = 16 bytes;\newline
+Data = Challenge;\newline
+Data Length = 32 bytes;\newline
+Result = SESSION_KEY;\newline
+Result Length =16 bytes;\newline
+Truncation = No.
+\item Loads the 128-bit SESSION_KEY into the HSM RAM_KEY slot as plain text using the CSM CsmKeyManagement_<CsmKeyName> client-server port interfaces to execute the key management functions which are Csm_KeyElementSet() and Csm_KeySetValid();
+\item Set the most significant bit of challenge to 1.
+\item Verifies the received Key by calling the AUTOSAR CSM MacVerify operation with the following parameters:\newline
+KEY = SESSION_KEY (in RAM_KEY slot);\newline
+KEY length = 16 bytes;\newline
+Data = 0xFF[16];\newline
+Data length = 16 bytes;\newline
+MAC to verify = Key received by Security Access CompareKey;\newline
+MAC Length = 12 bytes.
+\end{enumerate}
+
+\Satisfies{SRS_SSC 131}
+
+\RequirementTag{SDD_SSC}{513}\\
+the \textbf{AdditionalAuthFlag} shall be set to \textbf{0x01} and the \textbf{BOSecCounterValidFlag} shall be set to \textbf{0x00} by SUM\_SSC, if the MAC verification outcome is that the received Security Access response is equal to the one internally calculated.
+
+\Satisfies{SRS_SSC 823} \Satisfies{SRS_SSC 849}
+
+\RequirementTag{SDD_SSC}{514}\\
+the \textbf{AdditionalAuthFlag} shall be set to \textbf{0x00} by SUM\_SSC, if the MAC verification outcome is that the received Security Access response is NOT equal to the one internally calculated.
+
+\Satisfies{SRS_SSC 824}
+
+\section{Read Memory Security Functionality}
+According to \textbf{[R9]}, all ECUs supporting ReadMemoryByAddress (0x23) and DynamicallyDefineDataByMemoryAddress (0x2C: sub-function 02) services shall configure up to three types of memory ranges in ECU RAM, i.e. Default, Unlock, and Whitelisted.
+
+SUM_SSC stores the type, start address, end address of each memory range configured by the user in the \textit{SscConfigSet/SscMemoryRange} container. Start/end addresses can be specified by the user either as absolute address or as linker symbol.
+
+SUM_SSC implements the ReadMemory_Security_Verification function to verify if a memory range is allowed to be read through 0x23 or 0x2C sub-function 02 services.
+
+SUM_SSC provides the ReadMemory_Security_Verification function to SUM_DIAG through the C/S port interface \code{SSC_DIAG_ReadMemorySecurityVerification} only if the user has configured at least one Default or Unlock or Whitelisted memory range. 
+
+SUM_SSC implements the ReadMemory_Security_Verification function according to the following pseudo-code:
+
+\RequirementTag{SDD_SSC}{598}
+
+SUM_SSC implements the Read Memory Enable Counter (RMEC) functionality to be used by the ReadMemory_Security_Verification function. The RMEC is a counter that is decremented by one each time the SUM_SSC initializes. If the RMEC reaches zero, the counter stops decrementing.
+SUM_SSC stores the RMEC on Non-Volatile Memory (NVM) to retain its value across ECU restarts.
+
+{\Satisfies{SRS_SSC 1166} \Satisfies{SRS_SSC 1167} \Satisfies{SRS_SSC 1168} \Satisfies{SRS_SSC 1170} \Satisfies{SRS_SSC 1171} \Satisfies{SRS_SSC 1172} \Satisfies{SRS_SSC 1173} \Satisfies{SRS_SSC 1174}}
+
+{\footnotesize
+\begin{verbatim}
+ReadMemory_Security_Verification(uint8* RequestData, uint16 DataSize)
+{
+IF (RequestData consists of more than one Range (Default, Unlock, Whitelist)) THEN
+	Return E_NOT_OK
+ELSE IF (RequestData contains an invalid address) THEN
+	Return E_NOT_OK
+ELSE IF (RequestData contains address in the Default Range) THEN
+	Return E_NOT_OK
+ELSE IF (RequestData == Whitelisted Range AND (RMEC > 0 OR SecurityAccess 0x09 == TRUE OR SecurityAccess 0x0B == True)) THEN
+	Return E_OK
+ELSE IF (RequestData == Unlock Range AND (SecurityAccess 0x09 == TRUE OR SecurityAccess 0x0B == TRUE)) THEN
+	Return E_OK
+ELSE
+	Return E_NOT_OK
+}
+\end{verbatim}}
+
+\subsection{DID 0xE010: Read Memory Enable Counter}
+\label{sec:didE010}
+\RequirementTag{SDD_SSC}{599}
+\\The SUM_SSC module can be configure  with an optional DID 0xE010, which contains the RMEC (Read Memory Enable Counter). This value is used to determine if the read memory operations within the configured whitelisted range are allowed.
+If this DID is configured, the SUM_SSC module will communicate with the Dcm module through a specific port, enabling the DCM to read the current RMEC value and request an update (write) of the RMEC value via the provided runnables.
+In particular, two runnables are used:
+\begin{itemize}
+\item \textbf{RE_Ssc_ReadMemoryEnableCounter_ReadData} this runnable is responsible for passing the RMEC value to the DCM module.
+\item \textbf{RE_Ssc_ReadMemoryEnableCounter_WriteData} this runnable allows the SUM_SSC to update the RMEC value with the one provided by the DCM module.
+\end{itemize}
+
+\Satisfies{SRS_SSC 1175} \Satisfies{SRS_SSC 1166} \Satisfies{SRS_SSC 1169}
+
+\section{Failure handling strategy}
+\label{sec:failure_handling}
+
+The SUM_SSC module handles the error conditions through the Ssc_ErrorHook function, which is declared in the source file Ssc_User_Configuration.c. The user shall complete the Ssc_ErrorHook definition in order to execute countermeasures and/or notify the occurrence of each type of error handled by SUM_SSC. Please refer to Section~\ref{sec:configurationcallbacksstructures} for all the details of Ssc_ErrorHook. 
+
+\subsection{Handling of DTC U1A93 with failure code 54}
+
+\RequirementTag{SDD_SSC}{400}
+
+SSC provides a calibration parameter \textit{SUM_SSC_DTC19A354_Test_Freq}  to set the frequency on which  Ssc_Main must check the DTC U19A3_54. The same DTC is also checked when a transition to zero of the MEC occurs. 
+
+\Satisfies{SRS_SSC 584} \Satisfies{SRS_SSC 538}
+
+The DTC U19A3_54 must be set of at least one of these conditions is meet:
+
+\RequirementTag{SDD_SSC}{396}
+\begin{itemize}
+
+\item [--]	The Authoritative Counter reaches its maximum value.
+
+\Satisfies{SRS_SSC 312} \Satisfies{SRS_SSC 538}
+
+\RequirementTag{SDD_SSC}{397}
+
+\item [--]	The flag EKPSF = 0x00 and the MEC is equal to 0x00.
+
+\Satisfies{SRS_SSC 502} \Satisfies{SRS_SSC 538}
+
+\RequirementTag{SDD_SSC}{398}
+
+\item [--]Upon receipt of ERC_KEY_EMPTY from the security peripheral (SECP).
+
+\Satisfies{SRS_SSC 534} \Satisfies{SRS_SSC 538}
+\end{itemize}
+
+The SSC notifies the result of the check to the SUM_ERRH through the interface \textit{SSC_ERRH_DTC_U19A3_54_Status}. 
+
+SUM_SSC performs the check (and the notification) only if the preconditions that it can check are met, the other checks of the Test Enable Criteria are performed by the SUM_ERRH when it receives the notification.
+
+\subsection{Handling of DTC U1A93 with failure code 57}
+
+SUM_SSC verifies the proper (valid/compatible) configuration of the parameters ISPKSP, IVMAS and NOKSS in the ECU.
+
+\RequirementTag{SDD_SSC}{402}
+
+In the initialization function SUM_SSC verifies if the MACT is configured with more than one (sub)-entry for the same Authentication_ID and if more than one of those (sub)-entries are active in <Tx Module>_<Authentication_ID>. 
+
+\Satisfies{SRS_SSC 440}
+
+
+\RequirementTag{SDD_SSC}{441}
+
+In the initialization function SUM_SSC verifies if any of the Key Slot number configured into the MACT is greater than NOKSS.
+
+\Satisfies{SRS_SSC 441}
+
+\RequirementTag{SDD_SSC}{442}
+
+In the initialization function SUM_SSC verifies if ISPKSP is equal to 0x01 and NOKSS is not greater than 0x00.
+
+\Satisfies{SRS_SSC 544}
+
+\RequirementTag{SDD_SSC}{443}
+
+In the initialization function SUM_SSC verifies if ISPKSP is equal to 0x00 and NOKSS is greater than 0x00.
+
+\Satisfies{SRS_SSC 545}
+
+\RequirementTag{SDD_SSC}{437}
+
+SUM_SSC verifies also during the initialization of the main component, if ISPKSP is equal to 0x00 and the value of IVMAS at run-time is not equal to 0x00. These conditions are not evaluated during initialization if the configuration parameter SscGeneral/InVehicleMessageAuthentictnSupprted is set to False.
+
+\Satisfies{SRS_SSC 539}
+
+\RequirementTag{SDD_SSC}{403}
+
+If the condition is met, SUM_SSC notifies SUM_ERRH about the configuration failure through the interface SSC_ERRH_DTC_U19A3_57_Status. 
+
+\Satisfies{SRS_SSC 440} \Satisfies{SRS_SSC 441} \Satisfies{SRS_SSC 539} \Satisfies{SRS_SSC 544} 
+\Satisfies{SRS_SSC 545}
+ 
+The conditions described below are verified at SUM_SSC configuration time. If any of such conditions is met, it leads to a configuration failure that is notified directly to the user:
+
+\RequirementTag{SDD_SSC}{404}
+
+\begin{itemize}
+\item If any of the Key Slot number configured into the MACT is greater than NOKSS.
+
+\Satisfies{SRS_SSC 441}
+
+\RequirementTag{SDD_SSC}{405}
+
+\item If ISPKSP is equal to 0x00 and IVMAS is not equal to 0x00.
+
+\Satisfies{SRS_SSC 539}
+
+\RequirementTag{SDD_SSC}{406}
+
+\item If ISPKSP is equal to 0x01 and NOKSS is not greater than 0x00.
+
+\Satisfies{SRS_SSC 544}
+
+\RequirementTag{SDD_SSC}{407}
+
+\item If ISPKSP is equal to 0x00 and NOKSS is greater than 0x00.
+
+\Satisfies{SRS_SSC 545}
+
+\end{itemize}
+
+\subsection{Handling of PNC Timer status - Signal Based Traffic Only}
+\label{subsec:DtcAllowedSignalBased}
+
+For signal-based traffic, SSC receives from PNC information about the PN.
+
+When a DTC KeySlotVerify error for a CAN Message must be set, SSC, through these ports, must check if any of the PNs from which it may come allow that. 
+
+\RequirementTag{SDD_SSC}{419}
+
+SSC implements a receive port for the interface \textit{PNC_DTC_Allowed} for each PNs.
+
+\Satisfies{SRS_SSC 611}
+
+\RequirementTag{SDD_SSC}{420}
+
+SSC shall maintain PN_DTC_Enabled Flags to collect the individual PN states that contribute to each CAN message DTC. The status of this flag indicates it the DTC can be set or not. This aggregation ensures that DTC Setting does not get delayed due to PNs starting later than the initial PN.
+
+\Satisfies{SRS_SSC 612}
+
+\RequirementTag{SDD_SSC}{421}
+
+Each of them shall be initialized to DTC_Not_Allowed at wake up.
+
+\Satisfies{SRS_SSC 613}
+
+\RequirementTag{SDD_SSC}{422}
+
+The PN_DTC_Enabled Flags shall transition to DTC_Allowed when any of the PNC_DTC_Allowed interfaces associated with the DTC in question are set to DTC_Allowed.
+
+\Satisfies{SRS_SSC 614}
+
+\RequirementTag{SDD_SSC}{415}
+
+The PN_DTC_Enabled Flags shall be set to DTC_Not_Allowed when all the PNC_DTC_Allowed interfaces associated with the DTC in question are set to DTC Not 
+Allowed
+
+\Satisfies{SRS_SSC 615}
+
+\RequirementTag{SDD_SSC}{416}
+
+Once the PN_DTC_Enabled Flags set to DTC Allowed, it shall remain in DTC Allowed state until all the PN_DTC_Allowed<n> interfaces associated with the DTC in question are set to DTC Not Allowed
+
+\Satisfies{SRS_SSC 616}
+
+\subsection{Handling ServiceActivationStatusNotification from SPM - Service Based Traffic Only}
+\label{subsec:DtcAllowedServiceBased}
+
+\RequirementTag{SDD_SSC}{556}
+
+For service-based traffic, SSC receives from SPM the notification about the service activation and the DTC_allowed that SSC shall use for propagating the status about the MAC verification to SSFM-ERRH.
+
+\Satisfies{SRS_SSC 907}
+
+\RequirementTag{SDD_SSC}{557}
+
+The PN_DTC_Enabled Flags associated to the nodes receiving service messages shall be updated according to the DTC_allowed received from SPM. This DTC_allowed is related to the serviceID but a 
+service message containing the same ServiceID could be received from different nodes. Therefore, the PN_DTC_Enabled flag shall be updated according to the message received, that is, depending on
+the serviceID received. 
+
+\Satisfies{SRS_SSC 908}
+
+\section{Development only Calibration for Message Authentication}
+\label{sec:CalibForMsgAuth}
+
+In some cases, the functionality of message authentication should be turned ON/OFF for specific messages.
+
+ \RequirementTag{SDD_SSC}{429}
+ 
+The message authentication can be disabled in case of the following conditions:
+
+\begin{itemize}
+\item MAC verification is disabled specifically for the message (MSG_MAC_STATUS == 0x35).
+\item The development calibration is allowed (MAC_OPS_CAL=0x45).
+\item The SBA ticket exists and is validated (SBI_MAC_Flag = TRUE).
+\end{itemize}
+
+
+\Satisfies{SRS_SSC 572} \Satisfies{SRS_SSC 574} \Satisfies{SRS_SSC 576} \Satisfies{SRS_SSC 581}
+
+\RequirementTag{SDD_SSC}{558}
+
+In Vehicle Message Authentication Supported(IVMAS) status shall be provided to other SUM modules by SSC.
+
+\Satisfies{SRS_SSC 909}
+
+\RequirementTag{SDD_SSC}{430}
+
+The ECU validates the ticket during the ECU initialization/ wake-up phase.
+
+\Satisfies{SRS_SSC 579}
+
+\RequirementTag{SDD_SSC}{431}
+
+MAC_OPS_CAL is a one-byte calibration parameter, which SSC checks before verifying the existence of the SBA Ticket.
+
+\Satisfies{SRS_SSC 575} \Satisfies{SRS_SSC 578}
+
+\RequirementTag{SDD_SSC}{432}
+
+The SSC stores the SBI_MAC_Flag  in SECURE RAM and it initializes this variable to FALSE. 
+
+If FSKA is not supported, the SBA ticket exists and is validated, the SSC sets the SBI_MAC_Flag (which remains unchanged during the power cycle); otherwise, the SSC resets the SBI_MAC_Flag (which remains unchanged during the power cycle). 
+
+If FSKA is supported, the SBA Ticket is successfully validated and the IVN Message Authentication bit of the Security Controls Adjusted parameter within the SBA Ticket is set, the SSC sets the SBI_MAC_Flag (which remains unchanged during the power cycle); otherwise, the SSC resets the SBI_MAC_Flag (which remains unchanged during the power cycle).
+
+\Satisfies{SRS_SSC 582} \Satisfies{SRS_SSC 583} \Satisfies{SRS_SSC 581} \Satisfies{SRS_SSC 105}
+
+\RequirementTag{SDD_SSC}{433}
+
+ECU maintains MAC_MSG_CAL as a calibration table, which starts with the table length (2-byte variable) and includes MSG_ID (5 bytes) and a pointer to the MSG_MAC_STATUS (1 byte) for each authenticated message.
+
+\Satisfies{SRS_SSC 587} \Satisfies{SRS_SSC 588} \Satisfies{SRS_SSC 589} \Satisfies{SRS_SSC 591} 
+
+\Satisfies{SRS_SSC 592}
+
+\RequirementTag{SDD_SSC}{434}
+
+The message authentication is disabled for an authenticated message if the message is disabled (<Tx Module>_<Authentication_ID>=FALSE for Rx messages) or if the development calibration is allowed (MAC_OPS_CAL=0x45), the SBA ticket exists and is validated (SBI_MAC_Flag = TRUE) and MSG_MAC_STATUS =0x35 for the corresponding Message-ID.
+
+\Satisfies{SRS_SSC 594} \Satisfies{SRS_SSC 595} \Satisfies{SRS_SSC 597}
+
+\RequirementTag{SDD_SSC}{559}
+
+SUM_SSC shall notify the override status to SecOC by using SecOC_VerifyStatusOverride API with following values:
+\begin{itemize}
+	\item SECOC_OVERRIDE_SKIP_UNTIL_NOTICE: Until further notice, authenticator verification is not performed.
+	\item SECOC_OVERRIDE_CANCEL: Cancel override of the verification status to re-enable the SecOC functionality.
+\end{itemize}
+
+SUM_SSC shall notify the SSFM about the message authentication by using MACAuthenticationEnabled interface with the following values:
+
+\begin{itemize}
+    \item TRUE means the message authentication should be bypassed.
+    \item FALSE means the message authentication should not be bypassed.
+\end{itemize}
+
+\Satisfies{SRS_SSC 863} \Satisfies{SRS_SSC 864} \Satisfies{SRS_SSC 865}
+
+\RequirementTag{SDD_SSC}{435}
+
+At run-time, DID 0xF081 (ECUKeyConfigurationData) IVMAS is equal to 0x00 when authentication is disabled for all messages; otherwise, when authentication is enabled on one or more messages, DID 0xF081 (ECUKeyConfigurationData) IVMAS  is equal to 0x01.
+
+\Satisfies{SRS_SSC 536} \Satisfies{SRS_SSC 537}
+
+\section{IPDU Callouts}
+
+For efficient processing IPDU callout functions are used instead of updating the Com module in some specific circumstances as described below.
+
+\subsection{Transmission of Counter Sync Message}
+To achieve requirement CYS-VMA3a102_59, instead of updating the Counter Sync Com signal, the SSC uses the IPDU callout mechanism. The callout name is automatically retrieved during code generation from the IPDU “ComIpduCallout” property within the Com configuration. Each instance of this function updates the related IPDU before its transmission with the current value of the associated authoritative counter.
+\\ The Com informs the SSC about a correct queuing of the Counter Sync Message calling the function called as the "ComIpduNotificationCallback" property within the Com configuration. This function is reponsible to update the Authoritative Counter value.
+\section{Key Derivation}
+\label{section:key_derivation}
+\RequirementTag{SDD_SSC}{448}\newline
+SSC implements a Key Derivation Function (KDF) to perform a key derivation process: creating additional keys from another key initially provisioned to the ECU.\newline
+The KDF follows the logic depicted in the following activity diagram \ref{diagram:generated/diagrams/kdf}.
+\UMLDiagramModified{generated/diagrams/kdf}{Activity diagram for the KDF.}{.3}
+	
+The InputData passed to Cal_MacGenerate() or CSM_MacGenerate() has a length of 32 bytes, while the content depends on the context where KDF is applied.\newline
+	\Satisfies{SRS_SSC 696} \Satisfies{SRS_SSC 708} \Satisfies{SRS_SSC 699}
+	
+\RequirementTag{SDD_SSC}{449}\newline
+The Derived_key generated by Cal_MacGenerate() or CSM_MacGenerate():
+\begin{itemize}
+	\item has a length of 16 bytes
+	\item is stored in Secure RAM in plain text format
+	\item is not transmitted outside
+	\item is accessed only by SSC
+	\item before being used - if ISPKSP==0x01 - is loaded from Secure RAM to the security peripheral RAM slot calling Csm_SymKeyExtract()
+	\item is used only for:
+	\begin{itemize}
+		\item generate MAC with Cal_MacGenerate() or CSM_MacGenerate()
+		\item verify MAC with Cal_MacVerify() or CSM_MacVerify()
+		\item encrypt data with Cal_SymEncrypt() or CSM_SymEncrypt()
+		\item decrypt data with Cal_SymDecrypt() or CSM_SymDecrypt().
+	\end{itemize}
+\end{itemize}
+	\Satisfies{SRS_SSC 700} \Satisfies{SRS_SSC 701} \Satisfies{SRS_SSC 702} \Satisfies{SRS_SSC 703} \Satisfies{SRS_SSC 704} \Satisfies{SRS_SSC 705} \Satisfies{SRS_SSC 706} \Satisfies{SRS_SSC 709} \Satisfies{SRS_SSC 710}
+	
+\RequirementTag{SDD_SSC}{450}\newline
+The number of Derived_key supported by an ECU depends on the features supported by the ECU that are based on the KDF.\newline
+	\Satisfies{SRS_SSC 707}
+
+
+\section{Encrypted Read Services}
+\label{section:encrypted_read_services}
+\RequirementTag{SDD_SSC}{451}\newline
+The Encrypted Read Services are an optionl feature of the SSC and allow to read specific protected data without the need of
+unlocking the ECU (Security Access).\newline
+This feature includes 2 RIDs:
+\begin{itemize}
+	\item 0x04DB, to read protected DIDs
+	\item 0x04DC, to read protected memory regions.
+\end{itemize}
+	\Satisfies{SRS_SSC 633}
+	
+\RequirementTag{SDD_SSC}{452}\newline
+To ensure the requested data can be read (e.g. the requested DID is in the ECU diagnostic specification), each RID has its specific security verification function. \newline
+	\Satisfies{SRS_SSC 650}
+
+\RequirementTag{SDD_SSC}{454}\newline
+The Encrypted Read Services routines works with a 16 bytes Encryption_key.\newline
+For every RID request received, a new Encryption_key is generated and used according to \ref{section:key_derivation}, with InputData = 01 52 45 41 44 5F 45 4E 43 00 ||ECU_ID|| 49 45 43 53 00 80.\newline
+After responding, the Encryption_key is erased from Secure RAM.\newline
+	\Satisfies{SRS_SSC 660} \Satisfies{SRS_SSC 662} \Satisfies{SRS_SSC 663} \Satisfies{SRS_SSC 664} \Satisfies{SRS_SSC 666} \Satisfies{SRS_SSC 674} \Satisfies{SRS_SSC 675} \Satisfies{SRS_SSC 676} \Satisfies{SRS_SSC 677} \Satisfies{SRS_SSC 678} \Satisfies{SRS_SSC 679}
+
+\RequirementTag{SDD_SSC}{455}\newline
+The Routine Status Records (e.g. the data sent in response to the Encrypted Read Services routines) are the following 4:
+\begin{itemize}
+	\item ECU ID (16 bytes)
+	\item length of the encrypted data (4 bytes)
+	\item Encrypted_data (multiple of 16 bytes) generated calling Cal_SymEncrypt() (ISPKSP = 0x00) or CSM_SymEncrypt() (ISPKSP = 0x01)
+	\item MAC (16 bytes) generated on Encrypted_data with the UNLOCK_ECU_KEY, calling Cal_MacGenerate() (ISPKSP = 0x00) or CSM_MacGenerate() (ISPKSP = 0x01).
+\end{itemize}
+	\Satisfies{SRS_SSC 637} \Satisfies{SRS_SSC 684} \Satisfies{SRS_SSC 685} \Satisfies{SRS_SSC 686} \Satisfies{SRS_SSC 688} \Satisfies{SRS_SSC 689} \Satisfies{SRS_SSC 690} \Satisfies{SRS_SSC 691}
+
+\RequirementTag{SDD_SSC}{456}\newline
+Among the parameters needed to encrypt, there are InitVectorPtr and InitVectorLength. For this scope, the InitVector is a 16 bytes block of 0s.\newline
+	\Satisfies{SRS_SSC 694}
+	
+
+\subsection{Encrypted DID Read routine (RID 0x04DB)}
+\RequirementTag{SDD_SSC}{457}\newline
+The Encrypted DID Read routine (RID 0x04DB) is 1 of the 2 RIDs of the Encrypted Read Services feature and it is used to read all the secured DIDs in an encrypted format.\newline
+	\Satisfies{SRS_SSC 643} \Satisfies{SRS_SSC 634} \Satisfies{SRS_SSC 711} \Satisfies{SRS_SSC 713}
+	
+\RequirementTag{SDD_SSC}{458}\newline
+A RID 0x04DB has 2 Control Options:
+\begin{itemize}
+	\item number N of DIDs requested (1 byte)
+	\item list of DID IDs (2*N bytes).
+\end{itemize}
+So, a single RID 0x04DB request can support multiple DIDs.\newline
+The maximum number of DIDs supported is stored in a configurable parameter and it can never be greater than 10.\newline
+	\Satisfies{SRS_SSC 638} \Satisfies{SRS_SSC 651} \Satisfies{SRS_SSC 652}
+
+\RequirementTag{SDD_SSC}{459}\newline
+As mentioned in \ref{section:encrypted_read_services}, each RID of the Encrypted Read Services has a security verification function.
+For RID 0x04DB, the security verification function performs the steps depicted in the following activity diagram \ref{diagram:generated/diagrams/securityVerificationFunction4DB}.
+\UMLDiagramModified{generated/diagrams/securityVerificationFunction4DB}{Activity diagram for the security verification function of the 0x04DB.}{1}
+	\Satisfies{SRS_SSC 644} \Satisfies{SRS_SSC 657} 
+	
+\RequirementTag{SDD_SSC}{460}\newline
+Upon receipt of Encrypted DID Read routine (RID 0x04DB) request, the ECU performs the following actions:
+\begin{itemize}
+	\item execute the security verification function described above
+	\item generate Encryption_key as described at \ref{section:key_derivation}
+	\item form the plain text to be encrypted concatenating:
+		\begin{itemize}
+			\item 0x62 (1 byte)
+			\item DID ID for DID_1 requested (2 bytes)
+			\item size of DID_1 (3 bytes)
+			\item data of DID_1 (n bytes)
+			\item ...
+			\item DID ID for DID_i requested (2 bytes)
+			\item size of DID_i (3 bytes)
+			\item data of DID_i (n bytes)
+			\item padding of 0s to make the plain text size a multiple of 16 bytes
+		\end{itemize}
+	\item encrypt the plain text and the mac generation then populate the Routine Status Records as described at \ref{section:encrypted_read_services}
+\end{itemize}
+When a DID signal is read via an asynchronous RTE port (\textbf{USE\_DATA\_ASYNCH\_CLIENT\_SERVER}), the underlying read function may return \texttt{E\_PENDING}.
+In this case, the plain text generation is suspended and \texttt{E\_PENDING} is propagated back to the DCM so that it re-invokes the routine with \texttt{DCM\_PENDING}.
+The serialization state (current DID index, buffer position, and current signal index) is preserved across calls so that the generation resumes from the exact point of interruption without re-writing
+previously serialized DID headers or data.
+If a DID signal read returns \texttt{E\_NOT\_OK} instead, the routine sets the NRC to \texttt{DCM\_E\_CONDITIONSNOTCORRECT}, resets all internal state, and returns \texttt{E\_NOT\_OK}.\newline
+	\Satisfies{SRS_SSC 681} \Satisfies{SRS_SSC 692}
+	
+\RequirementTag{SDD_SSC}{461}\newline
+For each protected DID supported by the ECU (e.g. present in the ODX file), the SSC directly checks all the DcmDspDid containers in the DCM, where all the DID information are stored (e.g. DID ID, size, etc.).\newline
+Then, for each of these containers, the SSC has a C/S port to obtain the DID plain text from the software component that manages that DID, as depicted in the figure below.
+
+Please note that the SSC only supports the DID signals with \textbf{DcmDspDataUsePort} being \textbf{USE_DATA_SYNCH_FNC}, \textbf{USE_DATA_ASYNCH_CLIENT_SERVER} or \textbf{USE_DATA_SYNCH_CLIENT_SERVER}.
+In the first case, the ReadData, ReadDataLength and ConditionCheckRead functions - if applicable - have to be provided statically without the RTE being involved.
+
+\begin{center}
+    \begin{figure}[htp]
+	\centering
+	\includegraphics[scale=.6]{images/04db.png}
+	\caption{DIDs involved in the RID 0x04DB}
+	\label{fig:layers}
+	\end{figure}
+\end{center}
+	\Satisfies{SRS_SSC 711} \Satisfies{SRS_SSC 712}
+\\
+
+\subsection{Encrypted Memory Read routine (RID 0x04DC)}
+	\RequirementTag{SDD_SSC}{462} \newline
+The Encrypted Memory Read routine (RID 0x04DC) is 1 of the 2 RIDs of the Encrypted Read Services feature and it is used to read memory data after check memory address boundaries.\newline
+The RID 0x4DC ensure that memory ranges requested can be read.
+	\Satisfies{SRS_SSC 645} \Satisfies{SRS_SSC 646} \Satisfies{SRS_SSC 647} \Satisfies{SRS_SSC 648} \Satisfies{SRS_SSC 649} \Satisfies{SRS_SSC 650} \Satisfies{SRS_SSC 654} \Satisfies{SRS_SSC 655} \Satisfies{SRS_SSC 656} \Satisfies{SRS_SSC 657}\Satisfies{SRS_SSC 714}
+\\
+
+\RequirementTag{SDD_SSC}{463} \newline
+A RID 0x04DC has 3 Control Options:
+\begin{itemize}
+	\item Length Format Identifier (1 byte).
+	\item Memory Address to be read  (3 or 4 bytes).
+	\item Memory Size (2 bytes).
+\end{itemize}
+	\Satisfies{SRS_SSC 639} \Satisfies{SRS_SSC 651} \Satisfies{SRS_SSC 652}
+	
+\RequirementTag{SDD_SSC}{464}\newline
+As mentioned in \ref{section:encrypted_read_services}, each RID of the Encrypted Read Services has a security verification function.
+For RID 0x04DC, the security verification function performs the check on the memory ranges  to allow only memory address within Unlock Range or Whitelisted \ref{diagram:generated/diagrams/MemoryRangesFunction4DC}.
+\UMLDiagramModified{generated/diagrams/MemoryRangesFunction4DC}{Activity diagram for the memory ranges verification function of the 0x04DC.}{0.6}
+	\Satisfies{SRS_SSC 647} \Satisfies{SRS_SSC 648}  \Satisfies{SRS_SSC 649} \Satisfies{SRS_SSC 658} 
+	
+\RequirementTag{SDD_SSC}{465}\newline
+Upon receipt of Encrypted DID Read routine (RID 0x04DC) request, the ECU performs the following actions:
+\begin{itemize}
+	\item execute the memory verification boundaries function described above
+	\item generate Encryption_key as described at \ref{section:key_derivation}
+	\item form the plain text to be encrypted concatenating:
+		\begin{itemize}
+			\item 0x63 (1 byte)
+			\item Memory Address (4 bytes)
+			\item Memory Size (2 bytes)
+			\item Actual data from memory (N bytes)
+			\item padding of 0s to make the plain text size a multiple of 16 bytes
+		\end{itemize}
+	\item encrypt the plain text and the mac generation then populate the Routine Status Records as described at \ref{section:encrypted_read_services}
+\end{itemize}
+	\Satisfies{SRS_SSC 682} \Satisfies{SRS_SSC 693}
+
+\section{Security Features without SecP integrated}
+
+
+\RequirementTag{SDD_SSC}{609}\newline
+The function Csm_CustomSync shall be called in the RIDs 0x0200, 0x0272, 0x03D9 before provisioning the first key and after the last key.\newline
+Before the first key provisioning, Csm_CustomSync is called with the parameter dispatch id as 0x15970020 and *inputPtr will have a value of 1 that indicate Csm to suspend MacGen/MacVerify operations and inputLength of 1 and the rest of the parameters will stay 0.\newline
+After the last key provisioning, Csm_CustomSync is called with the parameter dispatch id as 0x15970020 and *inputPtr will have a value of 0 that indicate Csm to resume MacGen/MacVerify operationsand inputLength of 1 and the rest of the parameters will stay 0.\newline
+	\Satisfies{SRS_SSC 1199}
+
+
+\section{XCP Handling}
+\label{section:xcphandling}
+\RequirementTag{SDD_SSC}{612}\newline
+    The function XcpAppl_CmdCheck() shall be implemented as follows: \newline
+    If request type = XCP_BasicService_request:\newline 
+    1. Return E_OK if ((RMEC != 0) OR (security level = 5 OR 6))\newline
+    	Otherwise ? return E_NOT_OK\newline
+    2. If request type = XCP_BasicService_request or XCP_RestrictedService_request\newline
+    If development mode and a valid SBAT are present, return E_OK\newline
+    Otherwise, return E_NOT_OK\newline
+\Satisfies{SRS_SSC 1203}
+
+
+\RequirementTag{SDD_SSC}{613}\newline
+    The function XcpAppl_CmdReceived() shall be implemented as follows: \newline
+    If there is a SBAT valid, then set the mode to value 5 using Xcp_SetControlMode API\newline
+	Else is RMEC != 0 AND Dc security level is 5 or 6 then set the mode to value 4 using Xcp_SetControlMode API\newline
+\Satisfies{SRS_SSC 1204}
+
+
+\RequirementTag{SDD_SSC}{614}\newline
+    The function XcpAppl_MemReadProtection() shall be implemented as follows:\newline
+    If memory range is whitelist or unlock range:\newline
+    Whitelist range:\newline
+    Return XCP_NO_ERROR if ((RMEC != 0) OR (security level = 0x09 OR 0x0B))\newline
+    Otherwise, return XCP_ERR_ACCESS_DENIED\newline
+    Unlock range:\newline
+    Return XCP_NO_ERROR if (security level = 0x09 OR 0x0B) otherwise return XCP_ERR_ACCESS_DENIED\newline
+\Satisfies{SRS_SSC 1203}
+
+
+\RequirementTag{SDD_SSC}{615}\newline
+    In this whole section, XCP Services shall be translated based on their categorization as mentioned in SRS_SSC 1205.
+\Satisfies{SRS_SSC 1205}

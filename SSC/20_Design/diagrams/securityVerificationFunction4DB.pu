@@ -1,0 +1,13 @@
+@startuml
+start
+if(DIDsRequested[]) then (>MaxAllowed)
+ :return E_NOT_OK;
+else
+ if(DIDsRequested[]) then (AllSupported)
+  :return E_OK;
+ else
+  :return E_NOT_OK;
+ endif
+endif
+stop
+@enduml

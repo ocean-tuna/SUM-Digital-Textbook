@@ -781,6 +781,7 @@ function toggleTree(el) {
     <a href="#f17">F17: Acceptance Window</a>
     <a href="#f18">F18: Encrypted DID/RID</a>
     <a href="#f19">F19: Tx Variant Config</a>
+    <a href="#f20">F20: XCP Security (SDV-6020)</a>
     <a href="#reference" class="section-header">Reference</a>
     <a href="#codegen">Code Generation System</a>
     <a href="#config-params">Configuration Parameters</a>
@@ -807,9 +808,10 @@ function toggleTree(el) {
 <ul>
   <li><strong>Message Authentication</strong> &mdash; MAC-based CAN/Ethernet message verification</li>
   <li><strong>Key Provisioning</strong> &mdash; SHE key slot lifecycle management</li>
-  <li><strong>Freshness Value Management</strong> &mdash; Anti-replay counters for SecOC</li>
-  <li><strong>SBAT Validation</strong> &mdash; Signature Bypass Authorization Ticket verification</li>
-  <li><strong>Diagnostic Security</strong> &mdash; ECU unlock, encrypted DID/RID, security levels</li>
+  <li><strong>Freshness Value Management</strong> &mdash; Anti-replay counters for SecOC (including 5-byte FV IDs and truncated counter management)</li>
+  <li><strong>SBAT Validation</strong> &mdash; Signature Bypass Authorization Ticket verification (V1 &amp; full V2 workflows)</li>
+  <li><strong>Diagnostic Security</strong> &mdash; ECU unlock, encrypted DID/RID, security levels, and RMEC</li>
+  <li><strong>Calibration Protection (XCP)</strong> &mdash; SDV-6020 command authorization and memory read boundary supervision</li>
 </ul>
 
 <h3>Real-World Scenarios</h3>
@@ -834,6 +836,24 @@ function toggleTree(el) {
     <div class="box-title">Scenario 4: Security Attack Detection</div>
     Repeated MAC verification failures are detected on a specific PDU. SSC increments the per-message failure counter with each failed attempt. After the configured threshold is exceeded, SSC notifies SSFM which sets a security DTC (U19A3) and logs the event, alerting service technicians to a potential security intrusion on that communication channel.
 </div>
+
+<div class="info-box note">
+    <div class="box-title">Scenario 5: Secure XCP Calibration Tool Authorization (SDV-6020)</div>
+    A calibration engineer connects an ETAS INCA tool via XCP on Ethernet to record internal engine parameters. SSC intercepts the XCP connect command and memory read requests via <code>XcpAppl_CmdCheck()</code> and <code>XcpAppl_MemReadProtection()</code>. SSC inspects the current SBAT validation state, the Reprogramming Mode Entry Counter (RMEC), and the DCM security unlock level (0x09/0x0B). If authorized, SSC enables read access to the target memory region; otherwise, it returns <code>XCP_ERR_ACCESS_DENIED</code>, preventing unauthorized intellectual property extraction.
+</div>
+
+<h3>Master Specification Baseline &amp; Standards</h3>
+<table>
+  <tr><th>Specification</th><th>Title &amp; Scope</th><th>Baseline Version</th><th>Release Date</th></tr>
+  <tr><td><strong>SDV-8002</strong></td><td>AUTOSAR Standard Utility Modules Specification (supersedes GB8002 Issue 167)</td><td>27.27.185.0p0 / 27.27.205</td><td>2026</td></tr>
+  <tr><td><strong>CYS5402</strong></td><td>SecOC and SOME/IP Deployment Requirements (5-byte FV, Ethernet)</td><td>27.27.184.1p0</td><td>2025</td></tr>
+  <tr><td><strong>CYS4001</strong></td><td>ECU Unlock Specification (Decoupled from APSRKP, RMEC)</td><td>27.27.171</td><td>2023</td></tr>
+  <tr><td><strong>CYS2407</strong></td><td>APS Regional Key Provisioning Specification (Dual CysInfoBlocks)</td><td>27.27.179</td><td>2025</td></tr>
+  <tr><td><strong>CYS4008</strong></td><td>Secure Diagnostics Requirements (Read Memory Security &amp; RMEC)</td><td>27.27.179</td><td>2025</td></tr>
+  <tr><td><strong>SDV-6020</strong></td><td>XCP Services and Functionality Specification (XCP Application Security)</td><td>27.27.181.0p0</td><td>2025</td></tr>
+  <tr><td><strong>SDV-6001</strong></td><td>Diagnostic Infrastructure Specification (DIDs, RIDs, and DTCs)</td><td>27.27.184.1p0</td><td>2025</td></tr>
+  <tr><td><strong>SDV-6000</strong></td><td>Unified Diagnostic Services Specification (Security Access)</td><td>27.27.178.3p1</td><td>2024</td></tr>
+</table>
 
 <h3>Where SSC Fits in the System</h3>
 <svg viewBox="0 0 900 480" class="arch-interactive" style="max-width:900px;width:100%;height:auto;margin:16px auto 24px;display:block;font-family:'Segoe UI',sans-serif;">
@@ -1022,10 +1042,11 @@ function toggleTree(el) {
     </ul>
   </div>
   <div class="comp-card">
-    <h4>Diagnostics</h4>
+    <h4>Diagnostics &amp; Calibration</h4>
     <ul>
       <li><span class="file">Sum_Ssc_Dcm_Cfg.c/.h</span> &mdash; DID/RID dispatch</li>
-      <li><span class="file">Sum_Ssc_SBAT_Validation.c/.h</span> &mdash; SBAT V1/V2</li>
+      <li><span class="file">Sum_Ssc_SBAT_Validation.c/.h</span> &mdash; SBAT V1/V2 state machine</li>
+      <li><span class="file">Sum_Ssc_XcpHandling.c/.h</span> &mdash; SDV-6020 XCP calibration security</li>
       <li><span class="file">Sum_Ssc_Cfg_SWCD.arxml</span> &mdash; SWC Description</li>
     </ul>
   </div>
@@ -1826,6 +1847,36 @@ function toggleTree(el) {
     </div>
 </details>
 
+<h3>SDV-8002 &amp; CYS5402 Freshness Value Enhancements</h3>
+<table>
+  <tr><th>Mechanism</th><th>Specification / Change</th><th>Technical Description</th></tr>
+  <tr>
+    <td><strong>5-Byte Freshness ID</strong></td>
+    <td><code>CYS5402</code> / <code>GMSUM-7371</code></td>
+    <td>Expanded from 4-byte to 5-byte <code>SecOCFreshnessValueID</code> across <code>Runnable_SSC_SecOC_GetRxFreshness</code>, <code>Runnable_SSC_SecOC_GetTxFreshness</code>, and <code>Runnable_SecOC_SSC_VerificationStatusService</code> to support massive SOME/IP service-based Ethernet PDUs alongside CAN-FD.</td>
+  </tr>
+  <tr>
+    <td><strong>Tx Concurrency Guard</strong></td>
+    <td><code>GMSUM-7643</code></td>
+    <td>Uses an internal state tracking array <code>Ssc_TxMsg_Increment_Counter_State[]</code> to eliminate race conditions between truncated freshness value preparation and actual PDU dispatch by the PCSM, ensuring counters increment strictly on confirmed transmission.</td>
+  </tr>
+  <tr>
+    <td><strong>Startup Counter Rollback</strong></td>
+    <td><code>GMSUM-10518</code></td>
+    <td>Resolves discrepancies caused by ungraceful power loss. The first successfully MAC-verified counter post-initialization is treated as authoritative, re-synchronizing the local active counter cleanly to the transmitting node.</td>
+  </tr>
+  <tr>
+    <td><strong>Dynamic Csm Job Callout</strong></td>
+    <td><code>GMSUM-7369</code></td>
+    <td>Implements callout function <code>Ssc_GetCsmJobId(freshnessValueId)</code> returning the specific <code>CsmJobId</code> to SecOC so hardware MAC generation and verification can map dynamically to the designated HSM SHE slot.</td>
+  </tr>
+  <tr>
+    <td><strong>IVMAS &amp; SPM Ports</strong></td>
+    <td><code>GMSUM-7998</code> / <code>GMSUM-7861</code></td>
+    <td>Provides P-Port <code>IF_SUM_SSC_IVMAS</code> to broadcast vehicle authentication readiness, and subscribes to R-Port <code>SPM_ServiceActivationStatusNotification</code> to inhibit false DTC reporting during service startup/shutdown.</td>
+  </tr>
+</table>
+
 <hr>
 
 <!-- ==================== FEATURE 5 ==================== -->
@@ -2241,13 +2292,24 @@ function toggleTree(el) {
 </svg>
 
 <table>
-  <tr><th>RID</th><th>Purpose</th></tr>
-  <tr><td>0x0200</td><td>Provision General Keys (individual M1-M5)</td></tr>
-  <tr><td>0x0272</td><td>Provision All Keys (complete protocol)</td></tr>
-  <tr><td>0x03D9</td><td>Bulk SHE Key Load (IVMA)</td></tr>
-  <tr><td>0x0204</td><td>Calculate Table Response</td></tr>
-  <tr><td>0x0205</td><td>Secured ECU Key Provision Data</td></tr>
+  <tr><th>RID</th><th>Routine Name</th><th>Status &amp; Behavior (SDV-8002)</th><th>Purpose</th></tr>
+  <tr><td><code>0x03D9</code></td><td><code>Sum_Ssc_Dcm_BulkSheKeyLoad</code></td><td><strong>Mandatory</strong> (Asynchronous)</td><td>Bulk SHE Key Load FSM &mdash; Mandatory for all ECUs supporting IVMAS. Provisions up to 255 key slots in a single multi-key transaction.</td></tr>
+  <tr><td><code>0x0200</code></td><td><code>Sum_Ssc_Dcm_ProvisionKeys</code></td><td><strong>Optional / Legacy</strong> (Synchronous)</td><td>Individual key provisioning (M1&ndash;M5). Generated only if explicitly enabled in ECUC and key slots &lt; 50.</td></tr>
+  <tr><td><code>0x0272</code></td><td><code>Sum_Ssc_Dcm_ProvisionAllKeys</code></td><td>Standard (Asynchronous)</td><td>Provisions all configured SHE keys sequentially using the full standard handshake.</td></tr>
+  <tr><td><code>0x0613</code></td><td><code>Sum_Ssc_APSRKP_UpdateRootKey</code></td><td>Regional (APSRKP)</td><td>Root Public Key Update with 4-step verification (ECU ID, Host MAC, RPK hash check against flash CysInfoBlocks).</td></tr>
+  <tr><td><code>0x0614</code></td><td><code>Sum_Ssc_APSRKP_BOSecurityCounter</code></td><td>Regional (Monotonic)</td><td>Back-Office Security Counter management &mdash; depends on SBAT V2 to prevent downgrade/replay attacks.</td></tr>
+  <tr><td><code>0x0204</code></td><td><code>Sum_Ssc_Dcm_CalculateTableResponse</code></td><td>Auxiliary</td><td>Calculates cryptographic challenge table responses during multi-party provisioning.</td></tr>
+  <tr><td><code>0x0205</code></td><td><code>Sum_Ssc_Dcm_SecuredEcuKeyProvisionData</code></td><td>Auxiliary</td><td>Transfers encrypted key provision data blocks directly into HSM protected memory.</td></tr>
 </table>
+
+<div class="explain-box">
+<div class="title">SDV-8002 Key Provisioning Guardrails</div>
+<ul>
+  <li><strong>MAC Suspension via <code>Csm_CustomSync</code>:</strong> To prevent bus crypto contention and race conditions in HSM SHE key registers, SSC executes <code>Csm_CustomSync()</code> calls before entering and after exiting key provisioning routines. This temporarily suspends ongoing MAC generation and verification jobs.</li>
+  <li><strong>Atomic Counter Reset:</strong> Completion of RIDs <code>0x03D9</code>, <code>0x0200</code>, or <code>0x0272</code> automatically and atomically resets all tentative, temporary, and active SecOC freshness counters, preventing counter desynchronization post-provisioning.</li>
+  <li><strong>Provisioning Complete Notification:</strong> SSC exposes P-Port <code>SSC_KeyProvisioned</code> (providing flag <code>bKeysProvisioned</code>) to notify SSFM, DIAG, and application SW-Cs that operational security has been established.</li>
+</ul>
+</div>
 
 <details>
     <summary>Scenario Walkthrough &mdash; Key Provisioning on Assembly Line</summary>
@@ -3906,6 +3968,148 @@ memcpy(responseBuffer + dataLen, macBuffer, SSC_MAC_LEN);</code></pre>
 
 <hr>
 
+<!-- ==================== FEATURE 20 ==================== -->
+<h2 id="f20">Feature 20: XCP Security Integration (SDV-6020 Calibration Protection)</h2>
+
+<div class="feature-overview">
+  <p><span class="fo-label">What</span> Provides security gating for the Universal Measurement and Calibration Protocol (XCP) over CAN, Ethernet, and FlexRay. Evaluates command authorization and memory boundary protections before allowing engineering tool access.</p>
+  <p><span class="fo-label">Why</span> Engineering and calibration access must not compromise production vehicle safety or expose confidential software algorithms. <code>SDV-6020</code> mandates that XCP access requires valid SBAT credentials, non-zero RMEC, or high-tier diagnostic security levels.</p>
+  <p><span class="fo-label">How</span> Implements AUTOSAR XCP application callbacks in <code>Sum_Ssc_XcpHandling.c/.h</code> (<code>XcpAppl_CmdCheck</code>, <code>XcpAppl_CmdReceived</code>, <code>XcpAppl_MemReadProtection</code>). Requests are categorized into Basic, Restricted, and Unsupported service classes, and address ranges are checked against configured Whitelist and Unlock bounds.</p>
+</div>
+
+<!-- Architecture SVG for Feature 20 -->
+<svg viewBox="0 0 880 420" style="max-width:880px;width:100%;height:auto;margin:16px auto 24px;display:block;font-family:'Segoe UI',sans-serif;">
+<defs>
+  <marker id="ssc_arr_xcp" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#94a3b8"/></marker>
+  <filter id="ssc_sh_xcp"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.08"/></filter>
+</defs>
+
+<!-- Calibration Tool (INCA) -->
+<rect x="20" y="30" width="160" height="90" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" filter="url(#ssc_sh_xcp)"/>
+<text x="100" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">Calibration Tool</text>
+<text x="100" y="76" text-anchor="middle" font-size="10" fill="#64748b">INCA / CANape</text>
+<text x="100" y="94" text-anchor="middle" font-size="9" fill="#2563eb">XCP Master</text>
+
+<!-- AUTOSAR XCP Stack -->
+<rect x="240" y="30" width="180" height="90" rx="8" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5" filter="url(#ssc_sh_xcp)"/>
+<text x="330" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">AUTOSAR XCP BSW</text>
+<text x="330" y="76" text-anchor="middle" font-size="10" fill="#64748b">Protocol Handler</text>
+<text x="330" y="94" text-anchor="middle" font-size="9" fill="#16a34a">Cmd / DAQ / STIM</text>
+
+<!-- Line Tool -> XCP -->
+<line x1="180" y1="75" x2="238" y2="75" stroke="#475569" stroke-width="2" marker-end="url(#ssc_arr_xcp)"/>
+<text x="210" y="68" text-anchor="middle" font-size="9" fill="#64748b">XCP PDU</text>
+
+<!-- SSC XCP Handling Module -->
+<rect x="480" y="20" width="370" height="230" rx="10" fill="#fefce8" stroke="#f59e0b" stroke-width="2" filter="url(#ssc_sh_xcp)"/>
+<text x="665" y="45" text-anchor="middle" font-size="13" font-weight="700" fill="#92400e">Sum_Ssc_XcpHandling</text>
+<text x="665" y="62" text-anchor="middle" font-size="10" fill="#b45309">SDV-6020 Security Gatekeeper</text>
+
+<rect x="500" y="75" width="330" height="46" rx="6" fill="#fff" stroke="#f59e0b" stroke-width="1.2"/>
+<text x="515" y="95" font-size="11" font-weight="600" fill="#1e3a5f">XcpAppl_CmdCheck()</text>
+<text x="515" y="110" font-size="9" fill="#64748b">Basic vs Restricted commands | RMEC, SBAT, SecLevel 5/6</text>
+
+<rect x="500" y="130" width="330" height="46" rx="6" fill="#fff" stroke="#f59e0b" stroke-width="1.2"/>
+<text x="515" y="150" font-size="11" font-weight="600" fill="#1e3a5f">XcpAppl_CmdReceived()</text>
+<text x="515" y="165" font-size="9" fill="#64748b">Controls Xcp_SetControlMode(Mode 4 vs Mode 5)</text>
+
+<rect x="500" y="185" width="330" height="46" rx="6" fill="#fff" stroke="#f59e0b" stroke-width="1.2"/>
+<text x="515" y="205" font-size="11" font-weight="600" fill="#1e3a5f">XcpAppl_MemReadProtection()</text>
+<text x="515" y="220" font-size="9" fill="#64748b">Boundaries: Whitelist (RMEC/SecLevel) vs Unlock (SecLevel 09/0B)</text>
+
+<!-- Line XCP -> SSC -->
+<line x1="420" y1="75" x2="478" y2="75" stroke="#475569" stroke-width="2" marker-end="url(#ssc_arr_xcp)"/>
+<text x="450" y="68" text-anchor="middle" font-size="9" fill="#64748b">Callbacks</text>
+
+<!-- Security Dependencies -->
+<rect x="240" y="290" width="180" height="100" rx="8" fill="#fdf4ff" stroke="#c084fc" stroke-width="1.5" filter="url(#ssc_sh_xcp)"/>
+<text x="330" y="315" text-anchor="middle" font-size="11" font-weight="700" fill="#7e22ce">Security State Inputs</text>
+<text x="255" y="335" font-size="10" fill="#475569">&bull; SBAT Valid Status</text>
+<text x="255" y="352" font-size="10" fill="#475569">&bull; RMEC != 0 (NvM)</text>
+<text x="255" y="369" font-size="10" fill="#475569">&bull; DCM SecLevel (0x09/0x0B)</text>
+
+<!-- Memory Ranges -->
+<rect x="480" y="290" width="370" height="100" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" filter="url(#ssc_sh_xcp)"/>
+<text x="665" y="315" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Memory Range Enforcement</text>
+<text x="500" y="338" font-size="10" fill="#475569">&bull; <strong>Whitelist Range:</strong> Allowed if RMEC != 0 OR SecLevel == 5,6 (0x09, 0x0B)</text>
+<text x="500" y="358" font-size="10" fill="#475569">&bull; <strong>Unlock Range:</strong> Allowed ONLY if SecLevel == 5,6 (0x09, 0x0B)</text>
+<text x="500" y="378" font-size="10" fill="#475569">&bull; <strong>No Range (Outside):</strong> Always returns <code>XCP_ERR_ACCESS_DENIED</code></text>
+
+<line x1="330" y1="290" x2="520" y2="250" stroke="#9333ea" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#ssc_arr_xcp)"/>
+<line x1="665" y1="250" x2="665" y2="288" stroke="#475569" stroke-width="1.5" marker-end="url(#ssc_arr_xcp)"/>
+</svg>
+
+<h3>XCP Service Classification (SRS_SSC 1205)</h3>
+<table>
+  <tr><th>Category</th><th>Request Type</th><th>Permitted Commands</th><th>Authorization Criteria</th></tr>
+  <tr>
+    <td><strong>Basic Services</strong></td>
+    <td><code>XCP_BasicService_request</code></td>
+    <td>CONNECT, DISCONNECT, GET_STATUS, GET_COMM_MODE_INFO, SHORT_UPLOAD, UPLOAD</td>
+    <td>Permitted if <code>RMEC != 0</code> OR DCM Security Level is <code>0x09</code> / <code>0x0B</code> (Level 5 or 6). Also permitted if valid SBAT is active in Development Mode.</td>
+  </tr>
+  <tr>
+    <td><strong>Restricted Services</strong></td>
+    <td><code>XCP_RestrictedService_request</code></td>
+    <td>DOWNLOAD, SHORT_DOWNLOAD, MODIFY_BITS, SET_CAL_PAGE, GET_CAL_PAGE, ALLOC_DAQ, ALLOC_ODT</td>
+    <td>Permitted <strong>ONLY</strong> when a valid SBAT is present and ECU is in Development Mode. Otherwise immediately rejected with <code>E_NOT_OK</code>.</td>
+  </tr>
+  <tr>
+    <td><strong>Unsupported Services</strong></td>
+    <td><code>XCP_UnsupportedService_request</code></td>
+    <td>PROGRAM_START, PROGRAM_CLEAR, PROGRAM, PROGRAM_RESET, GET_PGM_PROCESSOR_INFO</td>
+    <td>Flash programming via XCP is blocked in production SW-Cs &mdash; always returns <code>E_NOT_OK</code> (reprogramming routed through Bootloader).</td>
+  </tr>
+</table>
+
+<h3>Memory Boundary Supervision (SDD_SSC 614)</h3>
+<p>Whenever an XCP master issues memory access commands (e.g. <code>SHORT_UPLOAD</code>, <code>UPLOAD</code>, <code>DOWNLOAD</code>), the address is validated by <code>Ssc_XCP_CheckMemoryBoundaries()</code> against configured memory descriptors:</p>
+<pre><code><span class="kw">static</span> <span class="tp">Xcp_ErrorCode</span> <span class="fn">Ssc_XCP_CheckMemoryBoundaries</span>(
+    <span class="kw">const</span> <span class="tp">uint8</span>* StartMemory,
+    <span class="kw">const</span> <span class="tp">uint8</span>* EndMemory)
+{
+    <span class="tp">Ssc_XcpMemRangeCategory_t</span> category = Ssc_XCP_GetRange(StartMemory, EndMemory);
+    <span class="tp">uint8</span> secLevel = Ssc_Dcm_GetSecurityLevel();
+    <span class="tp">uint32</span> rmec = Ssc_GetRMEC();
+
+    <span class="kw">switch</span> (category) {
+        <span class="kw">case</span> XCP_WHITELIST_RANGE:
+            <span class="kw">if</span> ((rmec != <span class="nm">0u</span>) || (secLevel == SSC_DCM_SLEVEL_09) || (secLevel == SSC_DCM_SLEVEL_0B)) {
+                <span class="kw">return</span> XCP_NO_ERROR;
+            }
+            <span class="kw">return</span> XCP_ERR_ACCESS_DENIED;
+
+        <span class="kw">case</span> XCP_UNLOCK_RANGE:
+            <span class="kw">if</span> ((secLevel == SSC_DCM_SLEVEL_09) || (secLevel == SSC_DCM_SLEVEL_0B)) {
+                <span class="kw">return</span> XCP_NO_ERROR;
+            }
+            <span class="kw">return</span> XCP_ERR_ACCESS_DENIED;
+
+        <span class="kw">default</span>:
+            <span class="cm">/* Outside all configured diagnostic &amp; calibration ranges */</span>
+            <span class="kw">return</span> XCP_ERR_ACCESS_DENIED;
+    }
+}</code></pre>
+
+<h3>Control Mode Setting (SDD_SSC 613)</h3>
+<p>When an XCP connect or service request is received in <code>XcpAppl_CmdReceived()</code>, SSC determines the operational XCP control mode and notifies the AUTOSAR XCP stack via <code>Xcp_SetControlMode()</code>:</p>
+<ul>
+  <li><strong>Mode 5 (Full SBAT Bypass):</strong> Activated if a valid SBAT is confirmed in RAM/NvM. Allows authorized engineering access across all supported basic and restricted services.</li>
+  <li><strong>Mode 4 (RMEC / Security Level Gated):</strong> Activated if <code>RMEC != 0</code> AND DCM security level is 5 or 6 (0x09 or 0x0B). Enables measurement and calibration restricted to whitelisted memory segments.</li>
+  <li><strong>Mode Disabled / Rejected:</strong> If criteria are not met, XCP execution is rejected, returning error response <code>XCP_ERR_ACCESS_DENIED</code> to the external tester.</li>
+</ul>
+
+<div class="explain-box">
+<div class="title">Key Implementation Files for XCP Handling</div>
+<ul>
+  <li><code>SSC/20_Implementation/api/Sum_Ssc_XcpHandling.h</code> &mdash; Public declarations and Xcp_Cbk.h integration.</li>
+  <li><code>SSC/20_Implementation/src/Sum_Ssc_XcpHandling.c</code> &mdash; Realization of <code>XcpAppl_CmdCheck</code>, <code>XcpAppl_CmdReceived</code>, <code>XcpAppl_MemReadProtection</code>, and address range classification.</li>
+  <li><code>SSC/20_Implementation/scripts/templates/Sum_Ssc_XcpHandling_c.xpt</code> &mdash; Pre-compile generator template expanding ECUC whitelists into constant memory tables.</li>
+</ul>
+</div>
+
+<hr>
+
 <!-- ==================== CODE GENERATION ==================== -->
 <h2 id="codegen">Code Generation System</h2>
 
@@ -4302,10 +4506,9 @@ PR Evidence: MISRA report, test report, traceability report</code></pre>
 
 <!-- ═══════════════ PARAMDEF SECTION ═══════════════ -->
 <h2 id="paramdef">Parameter Definition (ECUC ParamDef)</h2>
-<p style="margin-bottom:1rem;color:#64748b;font-size:.92rem;">Interactive ECUC parameter definition tree for <strong>SSC / Service Manager</strong>. Click on containers (&#9654;) to expand and view parameters, types, ranges, defaults, and references.</p>
+<p style="margin-bottom:1rem;color:#64748b;font-size:.92rem;">Interactive ECUC parameter definition tree for <strong>SUM_SSC (Security Service Coordinator)</strong>. Click on containers (&#9654;) to expand and view parameters, types, ranges, defaults, and references.</p>
 <div class="module-desc-box">
-      <strong>SrvcMgr</strong> (Service Manager) manages the Service Discovery Learning Table - it handles learning sessions, tracks propulsion system active status, and monitors vehicle speed.
-      It coordinates with DCM DIDs (E0CC, E0CD, E0CE) and RIDs (0654, 0612) for diagnostic interactions.
+      <strong>SSC (Security Service Coordinator)</strong> parameter definitions configure the core cryptographic environment, SecOC freshness values, CSM job bindings, SHE key slot mappings, redundant flash CysInfoBlocks, SBAT V1/V2 validation parameters, and DCM DID/RID diagnostic dispatchers.
     </div>
 
     <div class="pd-tree">
@@ -4313,65 +4516,133 @@ PR Evidence: MISRA report, test report, traceability report</code></pre>
         <div class="pd-header" onclick="toggleTree(this)">
           <span class="pd-toggle">&#9654;</span>
           <span class="pd-icon root">M</span>
-          <span class="pd-name">SrvcMgr</span>
+          <span class="pd-name">Ssc</span>
           <span class="pd-mult">0..1</span>
-          <span class="pd-brief">&mdash; Service Manager module</span>
+          <span class="pd-brief">&mdash; Security Service Coordinator module</span>
         </div>
         <div class="pd-children hidden">
 
+          <!-- SscGeneral Container -->
           <div class="pd-node">
             <div class="pd-header" onclick="toggleTree(this)">
               <span class="pd-toggle">&#9654;</span>
               <span class="pd-icon container">C</span>
-              <span class="pd-name">Sum_SrvcMgr_General</span>
+              <span class="pd-name">SscGeneral</span>
               <span class="pd-mult">1..1</span>
-              <span class="pd-count">4 params</span>
-              <span class="pd-brief">&mdash; execution mask, periodicities, init</span>
+              <span class="pd-count">6 core params</span>
+              <span class="pd-brief">&mdash; execution mask, periodicities, keyslots, general options</span>
             </div>
             <div class="pd-body">
               <div class="pd-section-title">Parameters</div>
               <div class="pd-hdr param-hdr"><span>Name</span><span>Type</span><span>Mult</span><span>Range</span><span>Default</span><span>Description</span></div>
-              <div class="pd-param"><span class="pn">Sum_SrvcMgr_PermitExecutionMask</span><span class="type-badge type-int">INT</span><span class="pm">0..1</span><span class="pr">0&ndash;255</span><span class="pdef">&mdash;</span><span class="pdesc">PermitExecution mask for SrvcMgr.</span></div>
-              <div class="pd-param"><span class="pn">Sum_SrvcMgr_ExecutionManagerPeriodicity</span><span class="type-badge type-float">FLOAT</span><span class="pm">1..1</span><span class="pr">1&ndash;65535</span><span class="pdef">100</span><span class="pdesc">Execution Manager Runnable period (ms).</span></div>
-              <div class="pd-param"><span class="pn">Sum_SrvcMgr_GenerateInitRunnable</span><span class="type-badge type-bool">BOOL</span><span class="pm">1..1</span><span class="pr">&mdash;</span><span class="pdef">false</span><span class="pdesc">Generate periodic runnable for RE_SrvcMgr_Init.</span></div>
-              <div class="pd-param"><span class="pn">Sum_SrvcMgr_InitFuncPeriodicity</span><span class="type-badge type-float">FLOAT</span><span class="pm">0..1</span><span class="pr">1&ndash;5000</span><span class="pdef">1000</span><span class="pdesc">Init runnable periodicity (ms).</span></div>
+              <div class="pd-param"><span class="pn">SscPermitExecutionMask</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">0&ndash;255</span><span class="pdef">1</span><span class="pdesc">PermitExecution mask evaluated against SUSD PermitExecution status.</span></div>
+              <div class="pd-param"><span class="pn">SscMainExecutionPeriodicity</span><span class="type-badge type-float">FLOAT</span><span class="pm">1..1</span><span class="pr">1&ndash;1000</span><span class="pdef">5.0</span><span class="pdesc">Main cyclic runnable period in milliseconds (Runnable_Ssc_Main).</span></div>
+              <div class="pd-param"><span class="pn">SscNumberOfKeyslotSupport</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">1&ndash;255</span><span class="pdef">10</span><span class="pdesc">Maximum number of SHE key slots supported for key provisioning and MAC tracking.</span></div>
+              <div class="pd-param"><span class="pn">SscDevErrorDetect</span><span class="type-badge type-bool">BOOL</span><span class="pm">1..1</span><span class="pr">&mdash;</span><span class="pdef">true</span><span class="pdesc">Enables Development Error Detection (Det) reporting.</span></div>
+              <div class="pd-param"><span class="pn">SscE0B4_APSRKPS</span><span class="type-badge type-bool">BOOL</span><span class="pm">0..1</span><span class="pr">&mdash;</span><span class="pdef">false</span><span class="pdesc">Enables DID 0xE0B4 APSRKP status response across all ECUs.</span></div>
+              <div class="pd-param"><span class="pn">SscImproperShutdownIncrement</span><span class="type-badge type-int">INT</span><span class="pm">0..1</span><span class="pr">0&ndash;65535</span><span class="pdef">100</span><span class="pdesc">Step increment added to anti-replay counters upon ungraceful shutdown.</span></div>
             </div>
           </div>
 
+          <!-- SscConfigSet Container -->
           <div class="pd-node">
             <div class="pd-header" onclick="toggleTree(this)">
               <span class="pd-toggle">&#9654;</span>
               <span class="pd-icon container">C</span>
-              <span class="pd-name">Sum_SrvcMgr_ConfigSet</span>
+              <span class="pd-name">SscConfigSet</span>
               <span class="pd-mult">1..1</span>
-              <span class="pd-brief">&mdash; DCM references</span>
+              <span class="pd-brief">&mdash; DCM, CSM, SecOC, Keys, SBAT, and Memory configurations</span>
             </div>
             <div class="pd-children hidden">
+
+              <!-- SscDcmReferences -->
               <div class="pd-node">
                 <div class="pd-header" onclick="toggleTree(this)">
                   <span class="pd-toggle">&#9654;</span>
                   <span class="pd-icon sub">S</span>
-                  <span class="pd-name">Sum_SrvcMgr_DcmReferences</span>
+                  <span class="pd-name">SscDcmReferences</span>
                   <span class="pd-mult">1..1</span>
-                  <span class="pd-count">10 refs</span>
-                  <span class="pd-brief">&mdash; DID/RID, COM, ServiceBased refs</span>
+                  <span class="pd-count">14 refs</span>
+                  <span class="pd-brief">&mdash; DID/RID references for UDS diagnostics</span>
                 </div>
                 <div class="pd-body">
-                  <div class="pd-desc">All DCM DID/RID references and COM signal references for the Service Manager.</div>
+                  <div class="pd-desc">References to DCM DIDs (0xF081, 0xF084, 0xE0B1-0xE0B5, 0xE0C6, 0xE010) and RIDs (0x03D9, 0x0200, 0x0272, 0x0613, 0x0614).</div>
                   <div class="pd-section-title">References</div>
                   <div class="pd-hdr ref-hdr"><span>Name</span><span>Type</span><span>Mult</span><span>Target</span><span>Description</span></div>
-                  <div class="pd-ref"><span class="pn">Sum_SrvcMgr_Did_E0CC_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID E0CC (Learning Table Status).</span></div>
-                  <div class="pd-ref"><span class="pn">Sum_SrvcMgr_Did_E0CD_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID E0CD (Incomplete LT - Client).</span></div>
-                  <div class="pd-ref"><span class="pn">Sum_SrvcMgr_Did_E0CE_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID E0CE (Incomplete LT - Server).</span></div>
-                  <div class="pd-ref"><span class="pn">Sum_SrvcMgr_Rid_0654_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Dcm &rarr; DcmDspRoutine</span><span class="pdesc">RID 0654 (trigger Learning Session).</span></div>
-                  <div class="pd-ref"><span class="pn">Sum_SrvcMgr_Rid_0612_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Dcm &rarr; DcmDspRoutine</span><span class="pdesc">RID 0612 (Retrieve Learning Table).</span></div>
-                  <div class="pd-ref"><span class="pn">Sum_SrvcMgr_Sig_PropSysActv_Ref</span><span class="type-badge type-ref">CHOICE</span><span class="pm">1..1</span><span class="pr">Com &rarr; ComSignal/ComGroupSignal</span><span class="pdesc">Propulsion System Active signal.</span></div>
-                  <div class="pd-ref"><span class="pn">Sum_SrvcMgr_Sig_VehSpdAvgDrvn_Ref</span><span class="type-badge type-ref">CHOICE</span><span class="pm">1..1</span><span class="pr">Com &rarr; ComSignal/ComGroupSignal</span><span class="pdesc">Vehicle Speed Average Driven signal.</span></div>
-                  <div class="pd-ref"><span class="pn">Sum_SrvcMgr_ServiceBased_DataTypeMappingSet</span><span class="type-badge type-ref">FREF</span><span class="pm">0..*</span><span class="pr">DATA-TYPE-MAPPING-SET</span><span class="pdesc">Service-based data type mapping.</span></div>
-                  <div class="pd-ref"><span class="pn">Sum_SrvcMgr_ServiceBased_PropSysActv_Ref</span><span class="type-badge type-ref">FREF</span><span class="pm">0..1</span><span class="pr">IMPL-DATA-TYPE-ELEMENT</span><span class="pdesc">Service-Based PSA reference.</span></div>
-                  <div class="pd-ref"><span class="pn">Sum_SrvcMgr_ServiceBased_VehSpdAvgDrvn_Ref</span><span class="type-badge type-ref">FREF</span><span class="pm">0..1</span><span class="pr">IMPL-DATA-TYPE-ELEMENT</span><span class="pdesc">Service-Based VehSpeed reference.</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_F081_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xF081 (Key Configuration Data).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_F084_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xF084 (Anti-Replay Counters).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_E0B1_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xE0B1 (KP Unique Identifier).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_E0B2_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xE0B2 (ECU ID Extension).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_E0B3_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xE0B3 (Root Public Key Hash).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_E0B4_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xE0B4 (APSRKP Regional Status).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_E0B5_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xE0B5 (SBAT Data Read/Write).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_E0C6_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xE0C6 (Secure Boot Status).</span></div>
+                  <div class="pd-ref"><span class="pn">SscRid_03D9_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Dcm &rarr; DcmDspRoutine</span><span class="pdesc">RID 0x03D9 (Bulk SHE Key Load FSM &mdash; Mandatory for IVMAS).</span></div>
+                  <div class="pd-ref"><span class="pn">SscRid_0200_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspRoutine</span><span class="pdesc">RID 0x0200 (Legacy Individual Key Provisioning M1-M5).</span></div>
+                  <div class="pd-ref"><span class="pn">SscRid_0272_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspRoutine</span><span class="pdesc">RID 0x0272 (Provision All Keys).</span></div>
+                  <div class="pd-ref"><span class="pn">SscRid_0613_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspRoutine</span><span class="pdesc">RID 0x0613 (APSRKP Root Public Key Update).</span></div>
+                  <div class="pd-ref"><span class="pn">SscRid_0614_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspRoutine</span><span class="pdesc">RID 0x0614 (Back-Office Security Counter).</span></div>
                 </div>
               </div>
+
+              <!-- SscSBAT -->
+              <div class="pd-node">
+                <div class="pd-header" onclick="toggleTree(this)">
+                  <span class="pd-toggle">&#9654;</span>
+                  <span class="pd-icon sub">S</span>
+                  <span class="pd-name">SscSBAT</span>
+                  <span class="pd-mult">0..1</span>
+                  <span class="pd-count">7 params, 8 refs</span>
+                  <span class="pd-brief">&mdash; Signature Bypass Authorization Ticket config</span>
+                </div>
+                <div class="pd-body">
+                  <div class="pd-section-title">Parameters &amp; References</div>
+                  <div class="pd-hdr param-hdr"><span>Name</span><span>Type</span><span>Mult</span><span>Range</span><span>Default</span><span>Description</span></div>
+                  <div class="pd-param"><span class="pn">SscSBATTypeSupported</span><span class="type-badge type-enum">ENUM</span><span class="pm">1..1</span><span class="pr">NO_SBAT, SBAT_V1, SBAT_V2</span><span class="pdef">SBAT_V2</span><span class="pdesc">Supported SBAT architecture level.</span></div>
+                  <div class="pd-param"><span class="pn">SscSecureBootSupported</span><span class="type-badge type-bool">BOOL</span><span class="pm">1..1</span><span class="pr">&mdash;</span><span class="pdef">true</span><span class="pdesc">Enables Secure Boot integration and Part B verification.</span></div>
+                  <div class="pd-param"><span class="pn">SscBootInfoBlockStartAddress</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">0&ndash;0xFFFFFFFF</span><span class="pdef">0x00001000</span><span class="pdesc">Start address of flash Boot Info Block.</span></div>
+                  <div class="pd-ref"><span class="pn">SscSBATSignatureValidationJobRef</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Csm &rarr; CsmJob</span><span class="pdesc">CSM Job for RSA-2048 PKCS v1.5 or Ed25519 signature verification.</span></div>
+                  <div class="pd-ref"><span class="pn">SscNvmSBATBlockRef</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">NvM &rarr; NvMBlockDescriptor</span><span class="pdesc">NvM block for persistent 930-byte SBAT storage.</span></div>
+                </div>
+              </div>
+
+              <!-- SscCysInfoBlocks -->
+              <div class="pd-node">
+                <div class="pd-header" onclick="toggleTree(this)">
+                  <span class="pd-toggle">&#9654;</span>
+                  <span class="pd-icon sub">S</span>
+                  <span class="pd-name">SscCysInfoBlocks</span>
+                  <span class="pd-mult">2..2</span>
+                  <span class="pd-count">2 params</span>
+                  <span class="pd-brief">&mdash; Redundant flash blocks (0x2000, 0x4000)</span>
+                </div>
+                <div class="pd-body">
+                  <div class="pd-section-title">Parameters</div>
+                  <div class="pd-hdr param-hdr"><span>Name</span><span>Type</span><span>Mult</span><span>Range</span><span>Default</span><span>Description</span></div>
+                  <div class="pd-param"><span class="pn">SscCysInfoBlock_Id</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">0..1</span><span class="pdef">0</span><span class="pdesc">CysInfoBlock index (0 = Primary, 1 = Backup).</span></div>
+                  <div class="pd-param"><span class="pn">SscCysInfoBlock_StartAddress</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">0&ndash;0xFFFFFFFF</span><span class="pdef">0x00002000</span><span class="pdesc">Flash memory base address for regional security metadata.</span></div>
+                </div>
+              </div>
+
+              <!-- SscMemoryRange -->
+              <div class="pd-node">
+                <div class="pd-header" onclick="toggleTree(this)">
+                  <span class="pd-toggle">&#9654;</span>
+                  <span class="pd-icon sub">S</span>
+                  <span class="pd-name">SscMemoryRange</span>
+                  <span class="pd-mult">0..*</span>
+                  <span class="pd-count">3 params</span>
+                  <span class="pd-brief">&mdash; Whitelist and unlock memory address ranges</span>
+                </div>
+                <div class="pd-body">
+                  <div class="pd-section-title">Parameters</div>
+                  <div class="pd-hdr param-hdr"><span>Name</span><span>Type</span><span>Mult</span><span>Range</span><span>Default</span><span>Description</span></div>
+                  <div class="pd-param"><span class="pn">SscMemoryRangeType</span><span class="type-badge type-enum">ENUM</span><span class="pm">1..1</span><span class="pr">WHITELIST, UNLOCK</span><span class="pdef">WHITELIST</span><span class="pdesc">Classification used by encrypted read services and XCP boundary checks.</span></div>
+                  <div class="pd-param"><span class="pn">SscMemoryRangeStart</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">0&ndash;0xFFFFFFFF</span><span class="pdef">&mdash;</span><span class="pdesc">Starting memory address of protected block.</span></div>
+                  <div class="pd-param"><span class="pn">SscMemoryRangeEnd</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">0&ndash;0xFFFFFFFF</span><span class="pdef">&mdash;</span><span class="pdesc">Ending memory address of protected block.</span></div>
+                </div>
+              </div>
+
             </div>
           </div>
 
@@ -4379,9 +4650,8 @@ PR Evidence: MISRA report, test report, traceability report</code></pre>
       </div>
     </div>
     <div class="explain-box">
-      <div class="title">How SrvcMgr ParamDef works with the module</div>
-      DID references (E0CC/E0CD/E0CE) for Learning Table diagnostics, RID references (0654/0612) for session control.
-      COM signals (PropSysActv, VehSpdAvgDrvn) provide runtime inputs. Service-Based refs support SOME/IP architectures.
+      <div class="title">How SSC ParamDef works with the module</div>
+      Configures the AUTOSAR SecOC freshness values (5-byte FV IDs), CSM cryptographic job bindings, SHE key slot lifecycle parameters, redundant flash CysInfoBlocks (0x2000/0x4000), SBAT V1/V2 validation workflows, XCP memory protection boundaries, and DCM DID/RID diagnostic dispatchers.
     </div>
 
 
@@ -4615,321 +4885,231 @@ document.addEventListener('scroll', function() {
 <script>
 (function() {
   var RUNNABLE_DB = {
-    "RE_SrvcMgr_ExecutionManager": {
-      symbol: "Runnable_SrvcMgr_ExecutionManager",
-      trigger: "timing",
-      period: "Configurable (Sum_SrvcMgr_ExecutionManagerPeriodicity, default 5ms)",
-      desc: "Main periodic execution manager. Drives the SSC state machine (INIT/RUN/SHUTDOWN), reads SUSD PermitExecution status and battery voltage, writes ShutdownPermission and DTC status, and surveys calibration disable requests.",
-      reads: ["RP_SUSD_SrvcMgr_SUSD_PermitExecution (ExecutionStatus)", "RP_SUSD_SrvcMgr_BattVltgSnsrStsAvl (BattVltgSnsrStsEnum)"],
-      writes: ["PP_SrvcMgr_SUSD_ShutdownPermission (SUSD_UserRequest)", "PP_SrvcMgr_Errh_U19A6_54_Status (U19A6_54_Status)", "PP_SrvcMgr_SSFM_U19A6_57_Status (U19A6_57)"],
-      serverCalls: ["RP_SrvcMgr_CalibrationController / surveyServiceDisableCalibrations"],
-      concurrent: false
-    },
-    "RE_SrvcMgr_Init": {
-      symbol: "Runnable_SrvcMgr_Init",
-      trigger: "timing",
-      period: "Configurable (Sum_SrvcMgr_InitFuncPeriodicity, default 1000ms)",
-      desc: "Periodic initialization runnable (conditional, generated only when Sum_SrvcMgr_GenerateInitRunnable=true). Writes initial DTC statuses and learning table status, and surveys calibration controller.",
-      reads: [],
-      writes: ["PP_SrvcMgr_Errh_U19A6_54_Status (U19A6_54_Status)", "PP_SrvcMgr_SSFM_U19A6_57_Status (U19A6_57)", "PP_SrvcMgr_SSFM_LearningTableStatus (LearningTableStatus)"],
-      serverCalls: ["RP_SrvcMgr_CalibrationController / surveyServiceDisableCalibrations"],
-      concurrent: false
-    },
     "RE_SSC_Init": {
-      symbol: "Ssc_Main_Init",
+      symbol: "RE_SSC_Init / Ssc_Main_Init",
       trigger: "init",
       period: "Once at startup",
-      desc: "SSC initialization entry point. Called by EcuM at startup. Sets IRV to INIT mode, queues NvM read requests for counter blocks, reads shutdown status flag, and begins the initialization sub-state machine (ReadNvM, RestoreCounters, CheckSBAT, WaitPermit).",
-      reads: ["NvM shutdown status block"],
+      desc: "SSC initialization entry point. Called by EcuM/RTE at startup. Sets execution state to SSC_INIT_MODE, reads NvM counter and shutdown state blocks, checks flash CysInfoBlocks, validates initial SBAT image, and transitions to RUN mode once PermitExecution is granted.",
+      reads: ["NvM shutdown status block", "NvM counters block", "CysInfoBlocks (flash 0x2000/0x4000)"],
       writes: ["IRV ExecutionState (set to SSC_INIT_MODE)"],
-      serverCalls: [],
+      serverCalls: ["Csm_KeySetValid", "Csm_CustomSync"],
       concurrent: false
     },
     "Runnable_Ssc_Main": {
       symbol: "Runnable_Ssc_Main",
       trigger: "timing",
-      period: "5ms (SSC_MAIN_EXECUTION_RATE_IN_US = 5000)",
-      desc: "Main periodic runnable for SSC. Dispatches to the current state handler (HandleInitMode, HandleRunMode, HandleShutdownMode). During RUN mode: manages hourly NvM writes, SBAT validation, DTC checking, and counter synchronization. Maps to RE_SrvcMgr_ExecutionManager in the SWCD.",
-      reads: ["RP_SUSD_SrvcMgr_SUSD_PermitExecution (ExecutionStatus)", "RP_SUSD_SrvcMgr_BattVltgSnsrStsAvl (BattVltgSnsrStsEnum)"],
-      writes: ["PP_SrvcMgr_SUSD_ShutdownPermission (SUSD_UserRequest)", "PP_SrvcMgr_Errh_U19A6_54_Status", "PP_SrvcMgr_SSFM_U19A6_57_Status"],
-      serverCalls: [],
+      period: "Configurable (SscMainExecutionPeriodicity, default 5ms)",
+      desc: "Main cyclic runnable for SSC. Drives the execution state machine (INIT / RUN / SHUTDOWN), performs periodic NvM counter persistence, runs SBAT background verification, evaluates DTC criteria, and manages counter re-synchronization.",
+      reads: ["RP_SUSD_SUSD_PermitExecution (ExecutionStatus)"],
+      writes: ["PP_SSC_SUSD_ShutdownPermission", "PP_SSC_SSFM_SecurityStatus", "IF_SUM_SSC_IVMAS"],
+      serverCalls: ["NvM_WriteBlock"],
       concurrent: false
     },
-    "RE_SrvcMgr_ActivateServices": {
-      symbol: "Runnable_SrvcMgr_ActivateServices",
-      trigger: "opinvoke",
-      period: "On-demand (server call from SPM)",
-      desc: "Triggered by SPM via PP_SrvcMgr_SPM_ActivateServices/ActivateServices. Activates service discovery-related services in the SrvcMgr module.",
-      reads: [],
-      writes: [],
-      serverCalls: [],
-      concurrent: false
-    },
-    "RE_SrvcMgr_DisableService": {
-      symbol: "Runnable_SrvcMgr_DisableService",
-      trigger: "opinvoke",
-      period: "On-demand (server call)",
-      desc: "Triggered by a client calling SrvcMgr_DisableService with a serviceId. Disables a single calibration service by ID.",
-      reads: [],
-      writes: [],
-      serverCalls: [],
-      concurrent: false
-    },
-    "RE_SrvcMgr_DisableServiceGroup": {
-      symbol: "Runnable_SrvcMgr_DisableServiceGroup",
-      trigger: "opinvoke",
-      period: "On-demand (server call)",
-      desc: "Triggered by a client calling SrvcMgr_DisableServiceGroup with a serviceGroupId. Disables an entire group of calibration services.",
-      reads: [],
-      writes: [],
-      serverCalls: [],
-      concurrent: false
-    },
-    "RE_SrvcMgr_DID_E0CC_ReadData": {
-      symbol: "Runnable_SrvcMgr_DID_E0CC_ReadData",
-      trigger: "opinvoke",
-      period: "On-demand (DCM request)",
-      desc: "Handles DCM ReadData request for DID E0CC (Service Discovery Learning Table Status Data). Returns the current learning table status bytes.",
-      reads: [],
-      writes: [],
-      serverCalls: [],
-      concurrent: false
-    },
-    "RE_SrvcMgr_DID_E0CC_CheckRead": {
-      symbol: "Runnable_SrvcMgr_DID_E0CC_CheckRead",
-      trigger: "opinvoke",
-      period: "On-demand (DCM request)",
-      desc: "Handles DCM ConditionCheckRead for DID E0CC. Verifies whether the learning table status DID is currently readable.",
-      reads: [],
-      writes: [],
-      serverCalls: [],
-      concurrent: false
-    },
-    "RE_SrvcMgr_Retrieve_Learning_Table_612": {
-      symbol: "Runnable_SrvcMgr_RID_0612",
-      trigger: "opinvoke",
-      period: "On-demand (DCM RID 0x0612 Start)",
-      desc: "Triggered by DCM RoutineService 0x0612 Start. Retrieves the learning table from SSFM. Reads vehicle speed and propulsion system signals. Conditional: only generated when sum_SrvcMgr_Rid_0612_Ref is configured.",
-      reads: ["RP_Com_SrvcMgr_VePSAR_b_PropSysActv or RP_Com_SrvcMgr_VeActvProp_YeDrvnVeh (config-dependent)", "RP_Com_SrvcMgr_YeVSPR_v_DrvnVehicle (config-dependent)"],
-      writes: [],
-      serverCalls: [],
-      concurrent: false
-    },
-    "RE_SrvcMgr_DID_E0CD_ReadData": {
-      symbol: "Runnable_SrvcMgr_DID_E0CD_ReadData",
-      trigger: "opinvoke",
-      period: "On-demand (DCM request)",
-      desc: "Handles DCM ReadData request for DID E0CD (Client Incomplete Learning Table). Returns the list of incomplete client-side learning entries.",
-      reads: [],
-      writes: [],
-      serverCalls: [],
-      concurrent: false
-    },
-    "RE_SrvcMgr_DID_E0CD_ReadDataLength": {
-      symbol: "Runnable_SrvcMgr_DID_E0CD_ReadDataLength",
-      trigger: "opinvoke",
-      period: "On-demand (DCM request)",
-      desc: "Handles DCM ReadDataLength request for DID E0CD. Returns the dynamic length of the client incomplete learning table data.",
-      reads: [],
-      writes: [],
-      serverCalls: [],
-      concurrent: false
-    },
-    "RE_SrvcMgr_DID_E0CD_CheckRead": {
-      symbol: "Runnable_SrvcMgr_DID_E0CD_CheckRead",
-      trigger: "opinvoke",
-      period: "On-demand (DCM request)",
-      desc: "Handles DCM ConditionCheckRead for DID E0CD. Verifies whether the client incomplete learning table DID is readable.",
-      reads: [],
-      writes: [],
-      serverCalls: [],
-      concurrent: false
-    },
-    "RE_SrvcMgr_DID_E0CE_ReadData": {
-      symbol: "Runnable_SrvcMgr_DID_E0CE_ReadData",
-      trigger: "opinvoke",
-      period: "On-demand (DCM request)",
-      desc: "Handles DCM ReadData request for DID E0CE (Server Incomplete Learning Table). Returns incomplete server-side learning entries. Calls SPM_GetDTCIdentifier to resolve DTC identifiers.",
-      reads: [],
-      writes: [],
-      serverCalls: ["RP_SPM_SrvcMgr_GetDTCIdentifier / GetDTCIdentifier"],
-      concurrent: false
-    },
-    "RE_SrvcMgr_DID_E0CE_CheckRead": {
-      symbol: "Runnable_SrvcMgr_DID_E0CE_CheckRead",
-      trigger: "opinvoke",
-      period: "On-demand (DCM request)",
-      desc: "Handles DCM ConditionCheckRead for DID E0CE. Verifies whether the server incomplete learning table DID is readable.",
-      reads: [],
-      writes: [],
-      serverCalls: [],
-      concurrent: false
-    },
-    "RE_SrvcMgr_DID_E0CE_ReadDataLength": {
-      symbol: "Runnable_SrvcMgr_DID_E0CE_ReadDataLength",
-      trigger: "opinvoke",
-      period: "On-demand (DCM request)",
-      desc: "Handles DCM ReadDataLength request for DID E0CE. Returns the dynamic length of the server incomplete learning table data.",
-      reads: [],
-      writes: [],
-      serverCalls: [],
-      concurrent: false
-    },
-    "RE_SrvcMgr_RID_0654": {
-      symbol: "Runnable_SrvcMgr_RID_0654",
-      trigger: "opinvoke",
-      period: "On-demand (DCM RID 0x0654 Start)",
-      desc: "Triggered by DCM RoutineService 0x0654 Start. Triggers a learning session for service discovery. Writes DTC statuses and learning table status, reads vehicle speed/propulsion signals, and calls SPM_SDLearningStatusIndication.",
-      reads: ["RP_Com_SrvcMgr_VePSAR_b_PropSysActv or RP_Com_SrvcMgr_VeActvProp_YeDrvnVeh (config-dependent)", "RP_Com_SrvcMgr_YeVSPR_v_DrvnVehicle (config-dependent)", "RP_SSFM_SrvcMgr_FxFA/FsFA ports (VSAD, PSA, config-dependent)"],
-      writes: ["PP_SrvcMgr_Errh_U19A6_54_Status (U19A6_54_Status)", "PP_SrvcMgr_SSFM_U19A6_57_Status (U19A6_57)", "PP_SrvcMgr_SSFM_LearningTableStatus (LearningTableStatus)"],
-      serverCalls: ["RP_SrvcMgr_SPM_SdLearningStatusIndication / SPM_SDLearningStatusIndication"],
-      concurrent: false
-    },
-    "RE_SrvcMgr_ClearDiagReq_Event": {
-      symbol: "Runnable_SSFM_ClearDiagReq",
+    "Runnable_SSC_ServiceActivationStatusReceived": {
+      symbol: "Runnable_SSC_ServiceActivationStatusReceived",
       trigger: "datarcv",
-      period: "On data received (SSFM ClearDiagReq)",
-      desc: "Triggered when SSFM sends a ClearDiagReq signal. Reads the clear diagnostic request and resets the U19A6_57 DTC status accordingly.",
-      reads: ["RP_SSFM_ClearDiagReq (SSFMClearDiagReq)"],
-      writes: ["PP_SrvcMgr_SSFM_U19A6_57_Status (U19A6_57)"],
+      period: "On data received (SPM)",
+      desc: "Triggered when SPM updates service activation status via R-Port SPM_ServiceActivationStatusNotification. Governs dynamic SOME/IP DTC evaluation and freshness counter synchronization for Ethernet services.",
+      reads: ["RP_SPM_ServiceActivationStatusNotification"],
+      writes: ["Internal service active flags"],
       serverCalls: [],
       concurrent: false
     },
-    "RE_SrvcMgr_SSFM_SDMissingMessage": {
-      symbol: "Runnable_SrvcMgr_SSFM_SDMissingMessage",
-      trigger: "datarcv",
-      period: "On data received (SSFM SDMissingMessage)",
-      desc: "Triggered when SSFM notifies SrvcMgr that a service discovery message is missing. Reads the SSFM_ServiceId to identify which message timed out.",
-      reads: ["RP_SSFM_SrvcMgr_SDMissingMessage (SSFM_ServiceId)"],
+    "XcpAppl_CmdCheck": {
+      symbol: "XcpAppl_CmdCheck",
+      trigger: "server",
+      period: "On XCP command arrival",
+      desc: "SDV-6020 calibration authorization hook. Intercepts incoming XCP commands and categorizes them into Basic or Restricted. Returns E_OK if RMEC != 0, DCM security level is 0x09/0x0B (level 5/6), or a valid SBAT is active in Development Mode.",
+      reads: ["RMEC counter (NvM)", "DCM Security Level (Dcm_GetSecurityLevel)", "SBAT Status"],
+      writes: [],
+      serverCalls: [],
+      concurrent: false
+    },
+    "XcpAppl_CmdReceived": {
+      symbol: "XcpAppl_CmdReceived",
+      trigger: "server",
+      period: "On XCP command execution",
+      desc: "Configures XCP runtime control mode via Xcp_SetControlMode(). Sets Mode 5 if valid SBAT is active (full bypass); sets Mode 4 if RMEC != 0 and security level is 5 or 6 (gated calibration); otherwise denies access.",
+      reads: ["SBAT status", "RMEC counter", "DCM security level"],
+      writes: ["Xcp_SetControlMode API call"],
+      serverCalls: ["Xcp_SetControlMode"],
+      concurrent: false
+    },
+    "XcpAppl_MemReadProtection": {
+      symbol: "XcpAppl_MemReadProtection",
+      trigger: "server",
+      period: "On XCP memory read / upload",
+      desc: "Enforces memory boundary protection per SDV-6020. Evaluates memory addresses against Whitelist and Unlock ranges. Returns XCP_NO_ERROR if access criteria are met; otherwise returns XCP_ERR_ACCESS_DENIED.",
+      reads: ["Configured SscMemoryRange arrays", "RMEC", "DCM Security Level"],
       writes: [],
       serverCalls: [],
       concurrent: false
     },
     "GetTxFreshness": {
-      symbol: "Ssc_GetTxFreshness",
+      symbol: "Runnable_SSC_SecOC_GetTxFreshness",
       trigger: "server",
       period: "On-demand (SecOC callback)",
-      desc: "SecOC callback invoked before transmitting a secured PDU. Returns the full 64-bit freshness value for the specified Tx message index. SSC looks up the counter from the Tx message configuration array.",
-      reads: ["Tx counter array (internal)"],
+      desc: "SecOC callback providing the 64-bit freshness value for outgoing secured PDUs. Supports 5-byte SecOCFreshnessValueID (CYS5402) for Ethernet SOME/IP and CAN-FD messages.",
+      reads: ["Tx counter table (internal)"],
       writes: [],
       serverCalls: [],
       concurrent: true
     },
     "GetTxFreshnessTruncData": {
-      symbol: "Ssc_GetTxFreshnessTruncData",
+      symbol: "Runnable_SSC_SecOC_GetTxFreshnessTruncData",
       trigger: "server",
       period: "On-demand (SecOC callback)",
-      desc: "SecOC callback returning both the full freshness value and truncated freshness data for Tx. Used when SecOC needs the truncated bits to embed in the PDU alongside the MAC.",
-      reads: ["Tx counter array (internal)"],
+      desc: "SecOC callback returning both full 64-bit freshness and truncated freshness bits for Tx PDUs. Protected by Ssc_TxMsg_Increment_Counter_State to prevent race conditions during transmission.",
+      reads: ["Tx counter table", "Ssc_TxMsg_Increment_Counter_State"],
       writes: [],
       serverCalls: [],
       concurrent: true
     },
     "GetRxFreshness": {
-      symbol: "Ssc_GetRxFreshness",
+      symbol: "Runnable_SSC_SecOC_GetRxFreshness",
       trigger: "server",
       period: "On-demand (SecOC callback)",
-      desc: "SecOC callback for Rx freshness verification. Receives truncated freshness bits and reconstructs the full 64-bit counter using the LSB bitmask algorithm. Supports two-attempt fallback if the first MAC check fails.",
-      reads: ["Rx counter array (internal)", "Truncated freshness value from SecOC"],
+      desc: "SecOC callback for Rx freshness verification. Reconstructs full 64-bit counter from truncated bits received over the bus using LSB reconstruction with two-attempt fallback handling.",
+      reads: ["Rx active counter array", "Truncated freshness value"],
       writes: [],
       serverCalls: [],
       concurrent: true
     },
     "SPduTxConfirmation": {
-      symbol: "Ssc_SPduTxConfirmation",
+      symbol: "Runnable_SSC_SecOC_SPduTxConfirmation",
       trigger: "server",
       period: "On-demand (SecOC callback)",
-      desc: "SecOC callback invoked after a secured PDU has been successfully transmitted. Increments the Tx freshness counter for the corresponding message index.",
+      desc: "SecOC callback invoked after successful secured PDU transmission. Atomically increments the authoritative Tx freshness counter.",
       reads: [],
-      writes: ["Tx counter (incremented)"],
+      writes: ["Authoritative Tx counter (incremented)"],
       serverCalls: [],
       concurrent: false
     },
     "VerificationStatusService": {
-      symbol: "Ssc_update_verification_status",
+      symbol: "Runnable_SecOC_SSC_VerificationStatusService",
       trigger: "server",
       period: "On-demand (SecOC callback)",
-      desc: "SecOC callback reporting the MAC verification result for a received PDU. Dispatches to Ssc_Rxc_Verified(), Ssc_Rxc_VerifiedOnFallback(), Ssc_Rxc_Failed(), or Ssc_Rxc_FailedOnFallback() based on the result.",
+      desc: "SecOC callback reporting MAC verification results. Updates active Rx counter on success, or triggers fallback / security fault reporting on failure. Publishes verification status to SSFM.",
       reads: ["Verification result from SecOC"],
-      writes: ["Rx counter state (updated on success)"],
+      writes: ["Rx active counter state", "SSFM fault flags"],
       serverCalls: [],
       concurrent: false
     },
     "DID_F081": {
-      symbol: "Ssc_DID_F081_ReadData",
+      symbol: "Sum_Ssc_Dcm_F081_ReadData",
       trigger: "opinvoke",
       period: "On-demand (DCM request)",
-      desc: "Handles DCM ReadData for DID F081 (SecOC Freshness Value status). Returns SSC module status information including active counter states and configuration data.",
-      reads: [],
+      desc: "Diagnostic ReadData for DID 0xF081 (Key Configuration Data). Serializes 16-byte response per configured SHE key slot.",
+      reads: ["Key slot state table"],
       writes: [],
       serverCalls: [],
       concurrent: false
     },
     "DID_F084": {
-      symbol: "Ssc_DID_F084_ReadData",
+      symbol: "Sum_Ssc_Dcm_F084_ReadData",
       trigger: "opinvoke",
       period: "On-demand (DCM request)",
-      desc: "Handles DCM ReadData for DID F084 (SecOC detailed status). Returns extended diagnostic data for SecOC-related freshness management.",
-      reads: [],
+      desc: "Diagnostic ReadData for DID 0xF084 (Anti-Replay Counters). Serializes all Rx active counters as 8-byte big-endian values.",
+      reads: ["Rx active counter table"],
       writes: [],
       serverCalls: [],
       concurrent: false
     },
     "DID_E0B1": {
-      symbol: "Ssc_DID_E0B1_ReadData",
+      symbol: "Sum_Ssc_Dcm_E0B1_ReadData",
       trigger: "opinvoke",
       period: "On-demand (DCM request)",
-      desc: "Handles DCM ReadData for DID E0B1. Returns SSC counter or key-slot related diagnostic data (part of E0B1-E0B4 diagnostic block).",
-      reads: [],
+      desc: "Diagnostic ReadData for DID 0xE0B1 (Key Provisioning Unique Identifier).",
+      reads: ["ECU serial / hardware UID"],
       writes: [],
       serverCalls: [],
       concurrent: false
     },
     "DID_E0B2": {
-      symbol: "Ssc_DID_E0B2_ReadData",
+      symbol: "Sum_Ssc_Dcm_E0B2_ReadData",
       trigger: "opinvoke",
       period: "On-demand (DCM request)",
-      desc: "Handles DCM ReadData for DID E0B2. Returns SSC counter or key-slot related diagnostic data (part of E0B1-E0B4 diagnostic block).",
-      reads: [],
+      desc: "Diagnostic ReadData for DID 0xE0B2 (ECU ID Extension).",
+      reads: ["Hardware extension descriptors"],
       writes: [],
       serverCalls: [],
       concurrent: false
     },
     "DID_E0B3": {
-      symbol: "Ssc_DID_E0B3_ReadData",
+      symbol: "Sum_Ssc_Dcm_E0B3_ReadData",
       trigger: "opinvoke",
       period: "On-demand (DCM request)",
-      desc: "Handles DCM ReadData for DID E0B3. Returns SSC counter or key-slot related diagnostic data (part of E0B1-E0B4 diagnostic block).",
-      reads: [],
+      desc: "Diagnostic ReadData for DID 0xE0B3 (Root Public Key Hash). Returns SHA-256 hash of active regional root key.",
+      reads: ["Flash CysInfoBlock root hash"],
       writes: [],
       serverCalls: [],
       concurrent: false
     },
     "DID_E0B4": {
-      symbol: "Ssc_DID_E0B4_ReadData",
+      symbol: "Sum_Ssc_Dcm_E0B4_ReadData",
       trigger: "opinvoke",
       period: "On-demand (DCM request)",
-      desc: "Handles DCM ReadData for DID E0B4. Returns SSC counter or key-slot related diagnostic data (part of E0B1-E0B4 diagnostic block).",
-      reads: [],
+      desc: "Diagnostic ReadData for DID 0xE0B4 (APSRKP Regional Key Provisioning Status). Supported across all ECUs via SscE0B4_APSRKPS.",
+      reads: ["APSRKP regional status flags"],
       writes: [],
       serverCalls: [],
       concurrent: false
     },
+    "DID_E0B5": {
+      symbol: "Sum_Ssc_Dcm_E0B5_ReadWriteData",
+      trigger: "opinvoke",
+      period: "On-demand (DCM request)",
+      desc: "Diagnostic Read/Write for DID 0xE0B5 (930-byte SBAT Image). Receives and stages ticket into Ssc_SBAT_Image buffer.",
+      reads: ["Ssc_SBAT_Image RAM buffer"],
+      writes: ["Ssc_SBAT_Image RAM buffer", "NvM SBAT block"],
+      serverCalls: [],
+      concurrent: false
+    },
+    "DID_E0C6": {
+      symbol: "Sum_Ssc_Dcm_E0C6_ReadData",
+      trigger: "opinvoke",
+      period: "On-demand (DCM request)",
+      desc: "Diagnostic ReadData for DID 0xE0C6 (Secure Boot Status). Evaluates GHSM library status and Boot Info Block integrity.",
+      reads: ["Secure Boot hardware register status"],
+      writes: [],
+      serverCalls: [],
+      concurrent: false
+    },
+    "DID_E010": {
+      symbol: "Sum_Ssc_Dcm_E010_ReadData",
+      trigger: "opinvoke",
+      period: "On-demand (DCM request)",
+      desc: "Diagnostic ReadData for DID 0xE010 (Diagnostic Security Parameters per SDV-6001).",
+      reads: ["Diagnostic infrastructure security registers"],
+      writes: [],
+      serverCalls: [],
+      concurrent: false
+    },
+    "RID_03D9": {
+      symbol: "Sum_Ssc_Dcm_BulkSheKeyLoad",
+      trigger: "opinvoke",
+      period: "On-demand (DCM RID 0x03D9 Start)",
+      desc: "Bulk SHE Key Load Finite State Machine (Mandatory for IVMAS). Executes asynchronous provisioning of multiple SHE key slots. Suspends MAC operations via Csm_CustomSync during provisioning.",
+      reads: ["Tester M1-M3 payload"],
+      writes: ["SHE Key Slots", "NvM KSPS / EKPS flags", "M4-M5 response buffer"],
+      serverCalls: ["Csm_KeyElementSet", "Csm_KeySetValid", "Csm_CustomSync"],
+      concurrent: false
+    },
     "GetActiveCounter": {
-      symbol: "Ssc_Counter_GetActiveCounter",
+      symbol: "Runnable_Ssc_GetActiveCounter",
       trigger: "server",
-      period: "On-demand (internal call)",
-      desc: "Returns the active 64-bit counter value for a given Rx message index. Used internally during freshness reconstruction and externally for diagnostic readouts.",
-      reads: ["Rx counter array (internal)"],
+      period: "On-demand (internal / diagnostic)",
+      desc: "Returns the active 64-bit counter value for a given Rx message index. Critical for counter reconstruction and trip alignment.",
+      reads: ["Rx active counter array"],
       writes: [],
       serverCalls: [],
       concurrent: true
     },
     "InitialReflashFlag": {
-      symbol: "Ssc_InitialReflashFlag",
+      symbol: "Runnable_DIAG_SSC_InitialReflashFlag",
       trigger: "opinvoke",
-      period: "On-demand (DCM request)",
-      desc: "Diagnostic runnable for the initial reflash flag. Determines whether the ECU is in an initial reflash state where SecOC authentication is bypassed.",
+      period: "On-demand (DIAG / DCM request)",
+      desc: "Evaluates whether the ECU is in initial reflash state where SecOC authentication is bypassed.",
       reads: ["NvM reflash flag block"],
       writes: [],
       serverCalls: [],
@@ -4940,7 +5120,7 @@ document.addEventListener('scroll', function() {
   var TRIGGER_BADGES = {
     timing:   '<span class="badge badge-timing">Timing Event</span>',
     datarcv:  '<span class="badge badge-datarcv">Data Received Event</span>',
-    server:   '<span class="badge badge-server">SecOC Callback</span>',
+    server:   '<span class="badge badge-server">SecOC / XCP Callback</span>',
     mode:     '<span class="badge badge-mode">Mode Switch</span>',
     init:     '<span class="badge badge-init">Init Event</span>',
     opinvoke: '<span class="badge badge-opinvoke">Operation Invoked</span>'
@@ -4973,68 +5153,31 @@ document.addEventListener('scroll', function() {
     var t = text.trim();
     /* Exact match first */
     if (RUNNABLE_DB[t]) return t;
-    /* Try common SSC/SrvcMgr name patterns */
+    /* Common SSC name patterns */
     var patterns = [
-      /* RE_SSC_Init */
       { re: /^RE_SSC_Init$/i, key: "RE_SSC_Init" },
-      /* Runnable_Ssc_Main */
-      { re: /^Runnable_Ssc_Main$/i, key: "Runnable_Ssc_Main" },
-      /* RE_SrvcMgr_* exact */
-      { re: /^RE_SrvcMgr_ExecutionManager$/i, key: "RE_SrvcMgr_ExecutionManager" },
-      { re: /^RE_SrvcMgr_Init$/i, key: "RE_SrvcMgr_Init" },
-      { re: /^RE_SrvcMgr_ActivateServices$/i, key: "RE_SrvcMgr_ActivateServices" },
-      { re: /^RE_SrvcMgr_DisableService$/i, key: "RE_SrvcMgr_DisableService" },
-      { re: /^RE_SrvcMgr_DisableServiceGroup$/i, key: "RE_SrvcMgr_DisableServiceGroup" },
-      { re: /^RE_SrvcMgr_ClearDiagReq_Event$/i, key: "RE_SrvcMgr_ClearDiagReq_Event" },
-      { re: /^RE_SrvcMgr_SSFM_SDMissingMessage$/i, key: "RE_SrvcMgr_SSFM_SDMissingMessage" },
-      { re: /^RE_SrvcMgr_RID_0654$/i, key: "RE_SrvcMgr_RID_0654" },
-      { re: /^RE_SrvcMgr_Retrieve_Learning_Table_612$/i, key: "RE_SrvcMgr_Retrieve_Learning_Table_612" },
-      /* DID pattern runnables (dynamic signal names in template) */
-      { re: /^RE_SrvcMgr_DID_E0CC_ReadData/i, key: "RE_SrvcMgr_DID_E0CC_ReadData" },
-      { re: /^RE_SrvcMgr_DID_E0CC_CheckRead/i, key: "RE_SrvcMgr_DID_E0CC_CheckRead" },
-      { re: /^RE_SrvcMgr_DID_E0CD_ReadData[^L]/i, key: "RE_SrvcMgr_DID_E0CD_ReadData" },
-      { re: /^RE_SrvcMgr_DID_E0CD_ReadDataLength/i, key: "RE_SrvcMgr_DID_E0CD_ReadDataLength" },
-      { re: /^RE_SrvcMgr_DID_E0CD_CheckRead/i, key: "RE_SrvcMgr_DID_E0CD_CheckRead" },
-      { re: /^RE_SrvcMgr_DID_E0CE_ReadData[^L]/i, key: "RE_SrvcMgr_DID_E0CE_ReadData" },
-      { re: /^RE_SrvcMgr_DID_E0CE_ReadDataLength/i, key: "RE_SrvcMgr_DID_E0CE_ReadDataLength" },
-      { re: /^RE_SrvcMgr_DID_E0CE_CheckRead/i, key: "RE_SrvcMgr_DID_E0CE_CheckRead" },
-      /* Runnable_SrvcMgr_* symbols */
-      { re: /^Runnable_SrvcMgr_ExecutionManager$/i, key: "RE_SrvcMgr_ExecutionManager" },
-      { re: /^Runnable_SrvcMgr_Init$/i, key: "RE_SrvcMgr_Init" },
-      { re: /^Runnable_SrvcMgr_ActivateServices$/i, key: "RE_SrvcMgr_ActivateServices" },
-      { re: /^Runnable_SrvcMgr_DisableService$/i, key: "RE_SrvcMgr_DisableService" },
-      { re: /^Runnable_SrvcMgr_DisableServiceGroup$/i, key: "RE_SrvcMgr_DisableServiceGroup" },
-      { re: /^Runnable_SrvcMgr_RID_0612$/i, key: "RE_SrvcMgr_Retrieve_Learning_Table_612" },
-      { re: /^Runnable_SrvcMgr_RID_0654$/i, key: "RE_SrvcMgr_RID_0654" },
-      { re: /^Runnable_SSFM_ClearDiagReq$/i, key: "RE_SrvcMgr_ClearDiagReq_Event" },
-      { re: /^Runnable_SrvcMgr_SSFM_SDMissingMessage$/i, key: "RE_SrvcMgr_SSFM_SDMissingMessage" },
-      { re: /^Runnable_SrvcMgr_DID_E0CC_ReadData$/i, key: "RE_SrvcMgr_DID_E0CC_ReadData" },
-      { re: /^Runnable_SrvcMgr_DID_E0CC_CheckRead$/i, key: "RE_SrvcMgr_DID_E0CC_CheckRead" },
-      { re: /^Runnable_SrvcMgr_DID_E0CD_ReadData$/i, key: "RE_SrvcMgr_DID_E0CD_ReadData" },
-      { re: /^Runnable_SrvcMgr_DID_E0CD_ReadDataLength$/i, key: "RE_SrvcMgr_DID_E0CD_ReadDataLength" },
-      { re: /^Runnable_SrvcMgr_DID_E0CD_CheckRead$/i, key: "RE_SrvcMgr_DID_E0CD_CheckRead" },
-      { re: /^Runnable_SrvcMgr_DID_E0CE_ReadData$/i, key: "RE_SrvcMgr_DID_E0CE_ReadData" },
-      { re: /^Runnable_SrvcMgr_DID_E0CE_CheckRead$/i, key: "RE_SrvcMgr_DID_E0CE_CheckRead" },
-      { re: /^Runnable_SrvcMgr_DID_E0CE_ReadDataLength$/i, key: "RE_SrvcMgr_DID_E0CE_ReadDataLength" },
-      /* SecOC callbacks */
-      { re: /^(Ssc_)?GetTxFreshness$/i, key: "GetTxFreshness" },
-      { re: /^(Ssc_)?GetTxFreshnessTruncData$/i, key: "GetTxFreshnessTruncData" },
-      { re: /^(Ssc_)?GetRxFreshness$/i, key: "GetRxFreshness" },
-      { re: /^(Ssc_)?SPduTxConfirmation$/i, key: "SPduTxConfirmation" },
-      { re: /^(Ssc_)?(VerificationStatusService|update_verification_status)$/i, key: "VerificationStatusService" },
-      /* Diagnostic runnables */
-      { re: /^(Ssc_)?DID.?F081/i, key: "DID_F081" },
-      { re: /^(Ssc_)?DID.?F084/i, key: "DID_F084" },
-      { re: /^(Ssc_)?DID.?E0B1/i, key: "DID_E0B1" },
-      { re: /^(Ssc_)?DID.?E0B2/i, key: "DID_E0B2" },
-      { re: /^(Ssc_)?DID.?E0B3/i, key: "DID_E0B3" },
-      { re: /^(Ssc_)?DID.?E0B4/i, key: "DID_E0B4" },
-      { re: /^(Ssc_)?GetActiveCounter$/i, key: "GetActiveCounter" },
-      { re: /^(Ssc_)?InitialReflashFlag$/i, key: "InitialReflashFlag" },
-      /* Generic RE_SSC_* fallback */
-      { re: /^RE_SSC_/i, key: null },
-      { re: /^Runnable_SSC_/i, key: null },
-      { re: /^Runnable_Ssc_/i, key: null }
+      { re: /^(Runnable_)?Ssc_Main$/i, key: "Runnable_Ssc_Main" },
+      { re: /^Runnable_SSC_ServiceActivationStatusReceived$/i, key: "Runnable_SSC_ServiceActivationStatusReceived" },
+      { re: /^XcpAppl_CmdCheck$/i, key: "XcpAppl_CmdCheck" },
+      { re: /^XcpAppl_CmdReceived$/i, key: "XcpAppl_CmdReceived" },
+      { re: /^XcpAppl_MemReadProtection$/i, key: "XcpAppl_MemReadProtection" },
+      { re: /^(Runnable_SSC_SecOC_)?GetTxFreshness$/i, key: "GetTxFreshness" },
+      { re: /^(Runnable_SSC_SecOC_)?GetTxFreshnessTruncData$/i, key: "GetTxFreshnessTruncData" },
+      { re: /^(Runnable_SSC_SecOC_)?GetRxFreshness$/i, key: "GetRxFreshness" },
+      { re: /^(Runnable_SSC_SecOC_)?SPduTxConfirmation$/i, key: "SPduTxConfirmation" },
+      { re: /^(Runnable_SecOC_SSC_)?(VerificationStatusService|update_verification_status)$/i, key: "VerificationStatusService" },
+      { re: /^(Sum_Ssc_Dcm_)?(DID_)?F081/i, key: "DID_F081" },
+      { re: /^(Sum_Ssc_Dcm_)?(DID_)?F084/i, key: "DID_F084" },
+      { re: /^(Sum_Ssc_Dcm_)?(DID_)?E0B1/i, key: "DID_E0B1" },
+      { re: /^(Sum_Ssc_Dcm_)?(DID_)?E0B2/i, key: "DID_E0B2" },
+      { re: /^(Sum_Ssc_Dcm_)?(DID_)?E0B3/i, key: "DID_E0B3" },
+      { re: /^(Sum_Ssc_Dcm_)?(DID_)?E0B4/i, key: "DID_E0B4" },
+      { re: /^(Sum_Ssc_Dcm_)?(DID_)?E0B5/i, key: "DID_E0B5" },
+      { re: /^(Sum_Ssc_Dcm_)?(DID_)?E0C6/i, key: "DID_E0C6" },
+      { re: /^(Sum_Ssc_Dcm_)?(DID_)?E010/i, key: "DID_E010" },
+      { re: /^(Sum_Ssc_Dcm_)?(RID_)?03D9/i, key: "RID_03D9" },
+      { re: /^(Runnable_Ssc_)?GetActiveCounter$/i, key: "GetActiveCounter" },
+      { re: /^(Runnable_DIAG_SSC_)?InitialReflashFlag$/i, key: "InitialReflashFlag" }
     ];
     for (var i = 0; i < patterns.length; i++) {
       if (patterns[i].re.test(t)) {
@@ -5045,7 +5188,7 @@ document.addEventListener('scroll', function() {
   }
 
   /* Scan <code> elements and SVG <text> elements for runnable names */
-  var scanRe = /\b(RE_SSC_\w+|RE_SrvcMgr_\w+|Runnable_Ssc_\w+|Runnable_SrvcMgr_\w+|Runnable_SSFM_\w+|GetTxFreshness|GetTxFreshnessTruncData|GetRxFreshness|SPduTxConfirmation|VerificationStatusService|GetActiveCounter|InitialReflashFlag|DID[\s_]?F081|DID[\s_]?F084|DID[\s_]?E0B[1-4])\b/;
+  var scanRe = /\b(RE_SSC_\w+|Runnable_Ssc_\w+|Runnable_SSC_\w+|XcpAppl_\w+|GetTxFreshness|GetTxFreshnessTruncData|GetRxFreshness|SPduTxConfirmation|VerificationStatusService|GetActiveCounter|InitialReflashFlag|DID[\s_]?F081|DID[\s_]?F084|DID[\s_]?E0B[1-5]|DID[\s_]?E0C6|DID[\s_]?E010|RID[\s_]?03D9)\b/;
 
   var codeEls = document.querySelectorAll('code, text');
   for (var i = 0; i < codeEls.length; i++) {

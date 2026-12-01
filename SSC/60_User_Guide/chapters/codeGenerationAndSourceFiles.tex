@@ -1,0 +1,16 @@
+\chapter{Code Generation and Source Files}
+\label{Section:codegen}
+The SSC module has both “static” source code as well as generated source code.  In general, there are two (2) major configurations of the SSC module as below.
+
+\begin{enumerate}
+	\item Synchronous Mode:  In general, if the \textit{SscAsyncMacGeneration} and \textit{SscAsyncMacVerification} parameters are set to false, SSC will function in synchronous mode.
+	\item CAL only version. If the parameter (\textit{IntgrtedSecrtyPeriphrlKeyStrgPresent}) is set to FALSE, then SSC is essentially only interested in ECU Unlock capability. There should be NO protected message configurations in this case and the SUM\_SSC does not support Key Provisioning feature that related to RID 0x0204 and RID 0x0205.
+\end{enumerate}
+\noindent
+\textbf{Note:} Due to the long execution time of certain Security Service Calls, RIDs 0x0200, 0x0272, and 0x03D9 are always configured to run in asynchronous mode to prevent Diagnostic Communication Manager (DCM) P2 timeouts.
+
+The table below describes which source files are relevant for each mode:
+
+%table
+\input{generated/tables/codeGen.tex}
+

@@ -1,0 +1,33 @@
+@startuml sscmainstatediagram
+<style>
+stateDiagram {
+  BackgroundColor #B8CED9
+  'LineColor black
+  FontName Bitstream Vera Sans
+  FontColor black
+  arrow {
+    FontName Bitstream Vera Sans
+    FontSize 13
+    LineColor black
+  }
+}
+</style>
+skinparam State {
+  AttributeFontColor black
+  AttributeFontName Bitstream Vera Sans
+  AttributeFontSize  9
+  AttributeFontStyle italic
+  BackgroundColor #B8CED9
+  BorderColor black
+  EndColor black
+  FontColor black
+  FontName Sanserif
+  FontSize 13
+  StartColor black
+}
+
+    [*] --> INIT_MODE : Initialize SSC \n  Set IRV INIT MODE
+	INIT_MODE --> RUN_MODE : PermitExecution = ON  \n Set IRV RUN MODE
+	RUN_MODE --> SHUTDOWN_REQUEST_MODE : PermitExecution = SHUTDOWN \n Set IRV SHUTDOWN REQUEST \n Check for battery voltage\n Begin NvM Write \n Set Shutdown Permission
+	SHUTDOWN_REQUEST_MODE --> SHUTDOWN_MODE : NvM Write Complete \n Set ShutdownPermission = Yes
+@enduml

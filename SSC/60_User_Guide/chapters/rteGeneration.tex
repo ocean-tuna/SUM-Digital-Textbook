@@ -1,0 +1,39 @@
+\chapter{RTE Generation}
+\label{section:rtegeneration}
+To generate an RTE, first the SSC module must be configured in ISOLAR-AB and code generation step must be completed. One output of the code generation is the “SUM\_Ssc\_Swcd.arxml” file: This is a complete SWCD per the AUTOSAR standard that includes all the user-configured ports and interfaces required for the project-specific configuration. This SWCD is a standard ASW component and not a module description. It is recommended that, if specific changes are required to the SWCD, the user shall not manually edit this file, rather update and regenerate the configuration with the required changes.
+Additionally, the NVM and DCM service component descriptions (or Service Needs) will be required to generate the RTE.
+As described in Section 5.4 Exclusive Areas, configure the exclusive areas appropriately per your design.
+The RTA-RTE command used for RTE generation includes the following options:
+
+\begin{verbatim}
+	--strict-unconnected-rport-check=warn --have-64bit-int-types=1 
+	--os-define-osenv=RTAOS40  --os-task-as-function=1 
+	--notimestamps--text-value-spec-policy=symbolic-pdav-always 
+	--calibration-method=initializedRam  --samples=memmap
+\end{verbatim}
+
+RTE will not generate memory map and all the inculsions have been consolidated to one file.
+
+\section{Signal Data Mapping}
+The SSC has a specific signal ordering that should be understood when doing signal data mapping.  Namely, the SSC orders signals from “left to right”. For example, consider the message in \ref{fig:samConfSG} with seven signals.
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.65]{images/sampleConfigSG.png}
+	\caption{Sample configuration of a signal group of an authenticated message}\label{fig:samConfSG}
+\end{figure}
+\noindent
+Sorting numerically by bit position would seem to indicate that ARC is the 6th signal in the frame, however, it is actually the 8th signal, as signal number is as below:
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.75]{images/sig8bit.png}
+\end{figure}
+\noindent
+Take the example above, the Sender/Receiver Interface for this message would have a data element as a structure with 8 data elements, where the DataElements will have the signal name embedded in them. 
+\\
+.DE\_MAC = MAC
+\\
+.DE\_FNC = Fnct
+\\ 
+.DE\_$<$signalname$>$ = $<$signalname$>$

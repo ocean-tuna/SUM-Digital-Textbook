@@ -1,0 +1,93 @@
+«IMPORT bsw»
+«IMPORT bsw::SscModule»
+«IMPORT bsw::XcpModule»
+«EXTENSION bsw::Sum_Ssc»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION templates::mathlib»
+«EXTENSION Sum_Ssc»
+«DEFINE SscXcpHandlingH FOR Autosar»
+«FILE "Sum_Ssc_XcpHandling.h"»
+/*
+ ******************************************************************************
+ * BEGIN: Banner
+ *-----------------------------------------------------------------------------
+ *                                 ETAS GmbH
+ *                      D-70469 Stuttgart, Borsigstr. 24
+ *-----------------------------------------------------------------------------
+ *
+ * COPYRIGHT RESERVED, 2020 ETAS GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as
+ * the communication of its contents to others without explicit authorization
+ * is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or
+ * design.
+ *-----------------------------------------------------------------------------
+ *    Administrative Information (automatically filled in)
+ *-----------------------------------------------------------------------------
+ * Project     : GM SUM
+ * Component   : SUM_SSC
+ * Date        : May 18, 2026
+ * Revision    : 8.0.1_Pr36
+ * Description : Module header for public module functions
+ *-----------------------------------------------------------------------------
+ * END: Banner
+ ******************************************************************************
+ */
+#ifndef SUM_SSC_XCPHANDLING_H
+#define SUM_SSC_XCPHANDLING_H
+/*
+ ***************************************************************************************************
+ * Includes
+ ***************************************************************************************************
+ */
+
+#include "Std_Types.h"                  /* Standard AUTOSAR types */
+#include "Platform_AddOn_Types.h"
+#include "Sum_Ssc_Private.h"
+#include "Xcp_Cbk.h"
+
+/******************************************************************************
+
+/*
+ ******************************************************************************
+ * Function Definitions
+ ******************************************************************************
+ */
+«IF (xcp == null || xcp.xcpGeneral.xcpCmdReceivedNotification== false)-»
+/******************************************************************************
+ * Function name   : XcpAppl_CmdReceived
+ * Description     : Called when a XCP command is received.
+ * Parameter in    : XcpCmd          - Command pointer
+ * Parameter in    : Length          - Command length
+ * Parameter in    : ProtocolLayerId - Protocol layer id
+ * Return value    : void
+ *****************************************************************************/
+void XcpAppl_CmdReceived(const uint8* XcpCmd, uint8 Length, uint8 ProtocolLayerId);
+«ENDIF-»
+«IF (xcp == null || xcp.xcpGeneral.xcpCmdCheck == false)-»
+/******************************************************************************
+ * Function name   : XcpAppl_CmdCheck
+ * Description     : Checks a received XCP command.
+ * Parameter in    : XcpCmd_pcu8       - Command pointer
+ * Parameter inout : Length_u8         - Command length
+ * Parameter in    : ProtocolLayerId_u8 - Protocol layer id
+ * Return value    : Std_ReturnType
+ *****************************************************************************/
+Std_ReturnType XcpAppl_CmdCheck(const uint8* XcpCmd_pcu8, uint8 Length_u8, uint8 ProtocolLayerId_u8);
+«ENDIF-»
+«IF (xcp == null || xcp.xcpGeneral.xcpMemoryReadProtection== false)-»
+/******************************************************************************
+ * Function name   : XcpAppl_MemReadProtection
+ * Description     : Check if reading from the requested memory area is allowed.
+ * Parameter in    : XcpAddr - Memory start address
+ * Parameter in    : Length  - Length of reading area
+ * Return value    : Xcp_ErrorCode no error if boundaries and conditions are correct, otherwise an error code is returned.
+ *****************************************************************************/
+Xcp_ErrorCode XcpAppl_MemReadProtection(const Xcp_AddrType_t XcpAddr, uint8 Length);
+«ENDIF-»
+
+
+/********************************** END OF FILE ******************************************************/
+#endif // SUM_SSC_XCPHANDLING_H
+«ENDFILE»
+«ENDDEFINE»

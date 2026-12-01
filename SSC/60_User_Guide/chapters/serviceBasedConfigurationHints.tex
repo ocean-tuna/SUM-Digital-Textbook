@@ -1,0 +1,30 @@
+\chapter{Service Protocol Configuration Hints}
+\label{Section:ServiceBasedHints}
+
+As Service-based concept, multiple nodes might send messages with the same SecOCDataID (for example multiple clients requesting the same service), and because the identity of who will send what message is dynamic in service protocols such as SOME/IP or uP, we need to convey to the receiver which key it should use to verify the MAC of the message.
+
+In order to do that, we assign a Key Serial Number (KSN) to each transmitter, and enclose the Key Serial Number with each message.
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.6]{images/PaddingKSN.png}
+	\caption{Structure of the Padded Key Serial Numbers}
+	\label{fig:KSN}
+\end{figure}
+
+In SscMessage container shown in chapter \ref{subsection:SscMessageConfig} that contains the configurations for every created Node. 
+
+\begin{itemize}
+	\item MACT entry with unique authentication ID that carry out the padded KSN. The authentication ID is in range  [25769803776 - 30064771071].
+    \item No configuration regarding to SscSecOCRef since the Node does not need extract SecOCFreshnessValueTruncLength from SecOC. The Freshness Value is always 64 bits.
+	\item SscSecOCRxAcceptanceWindow is required for service-based Nodes receive. Otherwise, this paramer will set to 0.
+\end{itemize}
+
+The following picture shows the hint to create one SscMessage container for each Node:
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.5]{images/ServiceBasedMessage_Config.png}
+	\caption{Node configuration for Service Protocol in SUM\_SSC}
+	\label{fig:paramdef}
+\end{figure}

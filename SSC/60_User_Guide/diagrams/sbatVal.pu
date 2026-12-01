@@ -1,0 +1,20 @@
+@startuml sbatVal
+
+Dcm -> DIAG: Successful DID 0xF0F4 Write \n or \n Successful DID 0xE0B5 Write
+DIAG -> SSC: Ssc_EcuUnlock_StartSBATValidationV1 \n or \n Ssc_EcuUnlock_StartSBATValidationV2
+SSC -> "User Code": StartSBATicketValidation
+"User Code" --> SSC: return
+SSC -> "User Code": ValidateSBATicket
+"User Code" --> SSC: SBAT_PENDING
+SSC -> "User Code": ValidateSBATicket
+"User Code" --> SSC: SBAT_PENDING
+SSC -> "User Code": ValidateSBATicket
+"User Code" --> SSC: SBAT_COMPLETE
+group APSRKPS = 0x01
+SSC -> "User Code":UnlockLevelsOpened
+"User Code" --> SSC: SBAT_COMPLETE
+SSC -> "User Code":IVNMsgAuthBitValue
+"User Code" --> SSC: SBAT_COMPLETE
+end
+
+@enduml

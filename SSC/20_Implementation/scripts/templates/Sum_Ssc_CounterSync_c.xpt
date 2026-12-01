@@ -1,0 +1,485 @@
+«IMPORT bsw»
+«IMPORT bsw::SscModule»
+«EXTENSION bsw::Sum_Ssc»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION templates::mathlib»
+«EXTENSION Sum_Ssc»
+
+«DEFINE SscCounterSyncC FOR Autosar»
+«FILE "Sum_Ssc_CounterSync.c"»
+/*
+ ******************************************************************************
+ * BEGIN: Banner
+ *-----------------------------------------------------------------------------
+ *                                 ETAS GmbH
+ *                      D-70469 Stuttgart, Borsigstr. 24
+ *-----------------------------------------------------------------------------
+ *
+ * COPYRIGHT RESERVED, 2020 ETAS GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as
+ * the communication of its contents to others without explicit authorization
+ * is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or
+ * design.
+ *-----------------------------------------------------------------------------
+ *    Administrative Information (automatically filled in)
+ *-----------------------------------------------------------------------------
+ * Project     : GM SUM
+ * Component   : SUM_SSC
+ * Date        : May 18, 2026
+ * Revision    : 8.0.1_Pr36
+ * Description : File for managing Counter Sync Messages
+ *-----------------------------------------------------------------------------
+ * END: Banner
+ ******************************************************************************
+ */
+
+/******************************************************************************
+ * Includes
+ *****************************************************************************/
+#include "Sum_Ssc_Private.h"
+#include "Sum_Ssc_Counters.h"
+
+/******************************************************************************
+ * Data Variables
+ *****************************************************************************/
+«IF Ssc_TxTruncatedSecuredMessageCount(ssc.sscConfigSet.sscMessage) > 0 -»
+/* PRQA S 3218 1 *//* in CAN PN configurations (SSC_PCSM_NUMBER_PNS > 0), this array is accessed by multiple functions */
+static Ssc_PCSM_SendCounter_Type Ssc_PCSM_message_counter[SSC_NUM_TX_SECURED_MESSAGES];
+«IF Ssc_NumberTruncatedSecureTxPNs(ssc.sscConfigSet.sscPN) > 0 -»
+static boolean Ssc_PCSM_previous_PN_status[SSC_PCSM_NUMBER_PNS];
+static Ssc_PCSM_SendCounter_Type Ssc_PCSM_PNStartUP_TxDelay_counter[SSC_PCSM_NUMBER_PNS];
+static Ssc_PCSM_SendCounter_Type Ssc_PCSM_PNStartUP_TxRate_counter[SSC_PCSM_NUMBER_PNS];
+static Ssc_PCSM_SendCounter_Type Ssc_PCSM_PNStartUP_TxRateEnd_counter[SSC_PCSM_NUMBER_PNS];
+
+static boolean Ssc_PCSM_PNStartUP_TxDelay_status[SSC_PCSM_NUMBER_PNS];
+static boolean Ssc_PCSM_PNStartUP_TxRate_status[SSC_PCSM_NUMBER_PNS];
+static boolean Ssc_PCSM_PNStartUP_TxRateEnd_status[SSC_PCSM_NUMBER_PNS];
+static boolean Ssc_PCSM_PNStartUP_TxRateINVALID_status[SSC_PCSM_NUMBER_PNS];
+«ENDIF -»
+«ENDIF -»
+
+#if ((SSC_NUM_RX_SECURED_MESSAGES > 0) && (SSC_PN_ACTIVE_COUNTER_RESYNC == STD_ON))
+static boolean Ssc_RxCounter_Resync_previous_PN_status[SSC_RX_NUMBER_PNS];
+#endif
+
+/*
+ ******************************************************************************
+ * Internal Functions
+ ******************************************************************************
+ */
+
+«IF Ssc_TxTruncatedSecuredMessageCount(ssc.sscConfigSet.sscMessage) > 0 -»
+«IF Ssc_NumberTruncatedSecureTxPNs(ssc.sscConfigSet.sscPN) > 0 -»
+/* Helper functions for Ssc_PCSM_Message_Process */
+static FUNC(void, SUM_SSC_CODE) Ssc_InitializeCountersForActivePN(uint16 i);
+static FUNC(void, SUM_SSC_CODE) Ssc_HandleCounterDecrement(uint16 i);
+static FUNC(void, SUM_SSC_CODE) Ssc_UpdateRollingValue(uint64* comsignal);
+«ENDIF -»
+/*****************************************************************************
+ * Functions
+ *****************************************************************************/
+
+#if (SSC_PCSM_NUMBER_PNS > 0u)
+/******************************************************************************
+* Function    : Ssc_PCSM_Get_PCSM_message_counter
+* Description : Retrieve PCSM message counter data.
+* Arguments   : None
+* Return      : None
+* Remarks     : None
+******************************************************************************/
+/* PRQA S 1532 3*/ /* Here for modularity */
+FUNC(Ssc_PCSM_SendCounter_Type, SUM_SSC_CODE) Ssc_PCSM_Get_PCSM_message_counter(Ssc_message_index tx_message_index){
+	return Ssc_PCSM_message_counter[tx_message_index];
+}
+#endif /* SSC_PCSM_NUMBER_PNS > 0u */
+
+«IF Ssc_NumberTruncatedSecureTxPNs(ssc.sscConfigSet.sscPN) > 0 -»
+/******************************************************************************
+* Function    : Ssc_PCSM_Message_Init
+* Description : Initialize PCSM Management.
+* Arguments   : None
+* Return      : None
+* Remarks     : [$Satisfies $SDD_SSC 428]
+******************************************************************************/
+/* PRQA S 1532 1 */ /*  non optimal reference of this function is tested and does not hinder functionality */
+FUNC(void, SUM_SSC_CODE) Ssc_PCSM_Message_Init(void)
+{
+   uint16 i;
+
+   /* PRQA S 2877 3*/ // The number of iterations depends on the configuration
+   for (i = 0; i < SSC_PCSM_NUMBER_PNS; i++)
+   {
+      Ssc_PCSM_previous_PN_status[i] = FALSE;
+	  /* Reset all related TransmittedPCSM status flag to FALSE */
+      Ssc_Reset_TransmittedPCSM_status(&Ssc_PN_PCSM_TxInfo_Init[i]);
+
+
+      Ssc_PCSM_PNStartUP_TxRate_status[i]    = FALSE;
+      Ssc_PCSM_PNStartUP_TxRateEnd_status[i] = FALSE;
+
+      Ssc_PCSM_PNStartUP_TxRateINVALID_status[i] = FALSE;
+		/* PRQA S 3469 3 */ /* It is necessary to use the following 'function-like macro' taking into account the RTE implementation */
+	  Ssc_PCSM_PNStartUP_TxDelay_counter[i]   = 1000u*(uint64)Rte_CData_SSC_CntSyncMsg_TxDelay() / SSC_PCSM_EXECUTION_RATE_IN_US;
+      Ssc_PCSM_PNStartUP_TxRate_counter[i]    = 1000u*(uint64)Rte_CData_SSC_CntSyncMsg_PNStartUP_Tx_Rate() / SSC_PCSM_EXECUTION_RATE_IN_US;
+      Ssc_PCSM_PNStartUP_TxRateEnd_counter[i] = 1000u*(uint64)Rte_CData_SSC_CntSyncMsg_PNStartUP_Tx_Rate_End() / SSC_PCSM_EXECUTION_RATE_IN_US;
+
+      /*When the Delay configured is greater than zero, we wait for delay expiry for first transmission.
+        When Delay is zero, we do first transmission immediately*/
+      if(Ssc_PCSM_PNStartUP_TxDelay_counter[i] == 0u)
+      {
+     	 Ssc_PCSM_PNStartUP_TxDelay_status[i]   = TRUE;
+      }
+      else
+      {
+     	 Ssc_PCSM_PNStartUP_TxDelay_status[i]   = FALSE;
+      }
+
+      /*When the Transmission rate is greater than Transmission rate end, we considered it as invalid configuration*/
+      if(Ssc_PCSM_PNStartUP_TxRate_counter[i] > Ssc_PCSM_PNStartUP_TxRateEnd_counter[i])
+      {
+     	 Ssc_PCSM_PNStartUP_TxRateINVALID_status[i] = TRUE;
+      }
+   }
+   /* PRQA S 2877 3*/ // The number of iterations depends on the configuration
+   for (i =0; i < SSC_NUM_TX_SECURED_MESSAGES; i++)
+   {
+      Ssc_PCSM_message_counter[i] = 0u;
+   }
+}
+
+/******************************************************************************
+* Function    : Ssc_PCSM_Message_Process_Com_Triggering
+* Description : Manage sending of PCSM messages.
+* Arguments   : None
+* Return      : None
+* Remarks     : [$Satisfies $SDD_SSC 533][$Satisfies $SDD_SSC 439][$Satisfies $SDD_SSC 531]
+******************************************************************************/
+/* PRQA S 1505 1*/ /* Actually it is used only once, in future it can be used more than once */
+static FUNC(void, SUM_SSC_CODE) Ssc_PCSM_Message_Process_Com_Triggering(uint16 i)
+{
+	uint16 j;
+	Ssc_PN_MsgList_Type txmsgindex;
+	boolean pscm_write_status[SSC_NUM_TX_SECURED_MESSAGES];
+	boolean pduDisabled;
+	uint64 comsignal = 0x00; // Declare comsignal as a single 64-bit variable
+
+	/* Run through list of messages and see if any should be sent */
+	for (j = 0; j < Ssc_PN_TxInformation[i].number_msgs; j++)
+	{
+		txmsgindex = Ssc_PN_TxInformation[i].msglist[j];
+		Ssc_PN_TxInformation[i].Ssc_RteIrvRead_TransmittedPCSM(pscm_write_status);
+		pduDisabled = TRUE;
+		/* Transmit the Counter Sync Message if the associated SSM_C_Disable_<PDU> is False. [$Satisfies $SDD_SSC 531] */
+		if ((RTE_E_OK == Ssc_TxMessage_Configuration[txmsgindex].Ssc_RteReadSsmCDisable_MessagePdu_fp(&pduDisabled))
+		&& (FALSE == pduDisabled)
+		&& (Ssc_PCSM_message_counter[txmsgindex] == 0u))
+		{
+			/* [$Satisfies $SDD_SSC 553] */
+			if (Ssc_TxMessage_Configuration[txmsgindex].Ssc_FPRteWriteTxCounterSync != NULL_PTR)
+			{
+				/* Update rolling value */
+				Ssc_UpdateRollingValue(&comsignal); // Pass comsignal by reference
+				/* Send the Message by calling RTE. Nothing can be done if RTE doesn't return E_OK
+				** The value written here is meaningless as the IpduCallout Routine will be called before transmit
+				** and there, the actual counter will be written.
+				** No need to try to fill the buffer here as it will just waste execution time. */
+				/* [$Satisfies $SDD_SSC 439] */
+				(void)Ssc_TxMessage_Configuration[txmsgindex].Ssc_FPRteWriteTxCounterSync(comsignal);
+				/*Counter Sync Message Sent*/
+				pscm_write_status[j] = TRUE;
+				Ssc_PN_TxInformation[i].Ssc_RteIrvWrite_TransmittedPCSM(pscm_write_status);
+				Ssc_set_Ssc_TxMsg_Increment_Counter_State(txmsgindex, SSC_TXMSG_INCREMENT_STATE_PENDING);
+
+			}
+			/*reload the message counter as soon as the associated PCSM pdu transmission is triggered so that transmissions not required are avoided*/
+			Ssc_PCSM_message_counter[txmsgindex] = Ssc_TxMessage_Configuration[txmsgindex].Ssc_PCSM_sendcounter_timeout;
+
+		}
+	}
+}
+/******************************************************************************
+* Function    : Ssc_UpdateRollingValue
+* Description : Update the rolling counter value and assign it to the provided
+*               comsignal variable. The rolling value is calculated as:
+*               rolling_counter % SSC_ROLLING_COUNTER_MAX_VALUE.
+* Arguments   : comsignal [in/out] - Pointer to a variable of type uint64 to
+*               store the rolling value.
+* Return      : None
+******************************************************************************/
+static void Ssc_UpdateRollingValue(uint64 *comsignal)
+{
+    static uint64 rolling_counter = 1; // Temporary rolling counter
+
+    *comsignal = rolling_counter % (uint64)4294967296; // Correct modulo value (2^32)
+	/* Increment and calculate the rolling value */
+    rolling_counter++;
+}
+
+/******************************************************************************
+* Function    : Ssc_PCSM_Message_Process
+* Description : Manage sending of PCSM messages.
+* Arguments   : None
+* Return      : None
+* Remarks     : [$Satisfies $SDD_SSC 426] [$Satisfies $SDD_SSC 427]
+******************************************************************************/
+/* PRQA S 1532 1 */ /*  non optimal reference of this function is tested and does not hinder functionality */
+FUNC(void, SUM_SSC_CODE) Ssc_PCSM_Message_Process(void)
+{
+   uint16 i;
+   boolean pduactive;
+
+   /* Step 1: Check for each PN if it has gotten active. */
+   /* PRQA S 2877 3*/ // The number of iterations depends on the configuration
+   for (i = 0; i < SSC_PCSM_NUMBER_PNS; i++)
+   {
+
+		/* Call RTE function. This would never be NULL_PTR as it's a static configuration. */
+		pduactive = Ssc_PN_TxInformation[i].Ssc_PduActive();
+		if (pduactive != FALSE)
+		{
+			/* If previous was FALSE, then PDU just became active */
+			if (Ssc_PCSM_previous_PN_status[i] == FALSE)
+			{
+				/* Pdu just became active. Reset Delay, Transmission Rate and Transmission End counters. */
+				Ssc_InitializeCountersForActivePN(i);
+			}
+			else
+			{
+				/* Start decrementing the counter */
+				Ssc_HandleCounterDecrement(i);
+			}
+
+			/* Send message on:
+			* 1. Delay expire
+			* 2. send at any time After TxRateEnd
+			* 3. Every TxRate ms
+			*/
+			if((Ssc_PCSM_PNStartUP_TxDelay_status[i] == TRUE)
+			|| (Ssc_PCSM_PNStartUP_TxRateEnd_status[i] == TRUE)
+			|| ((Ssc_PCSM_PNStartUP_TxRateINVALID_status[i] == FALSE) && (Ssc_PCSM_PNStartUP_TxRate_status[i] == TRUE)))
+			{
+				/*TxDelay flag is set to FALSE after 1st transmission only if TxRate and TxRateEnd are calibrated correctly (TxRate < TxRateEnd)*/
+				if(Ssc_PCSM_PNStartUP_TxDelay_status[i] == TRUE)
+				{
+					Ssc_PCSM_PNStartUP_TxDelay_status[i] = FALSE;
+				}
+				if(Ssc_PCSM_PNStartUP_TxRate_status[i] == TRUE)
+				{
+					Ssc_PCSM_PNStartUP_TxRate_status[i] = FALSE;
+				}
+
+				Ssc_PCSM_Message_Process_Com_Triggering(i);
+			}
+		}
+		Ssc_PCSM_previous_PN_status[i] = pduactive;
+   }
+}
+
+/******************************************************************************
+* Function    : Ssc_InitializeCountersForActivePN
+* Description : Helper function to initialize counters for a newly active PN
+* Arguments   : i
+* Return      : None
+******************************************************************************/
+static void Ssc_InitializeCountersForActivePN(uint16 i)
+{
+	/* PRQA S 3469 4 */ /* Is necessary to use the following 'function-like macro' taking into account the RTE implementation */
+	/* Pdu just became active. Reset Delay, Transmission Rate and Transmission End counters. */
+	Ssc_PCSM_PNStartUP_TxDelay_counter[i]   = 1000u*(uint64)Rte_CData_SSC_CntSyncMsg_TxDelay() / SSC_PCSM_EXECUTION_RATE_IN_US;
+	Ssc_PCSM_PNStartUP_TxRate_counter[i]    = 1000u*(uint64)Rte_CData_SSC_CntSyncMsg_PNStartUP_Tx_Rate() / SSC_PCSM_EXECUTION_RATE_IN_US;
+	Ssc_PCSM_PNStartUP_TxRateEnd_counter[i] = 1000u*(uint64)Rte_CData_SSC_CntSyncMsg_PNStartUP_Tx_Rate_End() / SSC_PCSM_EXECUTION_RATE_IN_US;
+
+	if(Ssc_PCSM_PNStartUP_TxDelay_counter[i] == 0u)
+	{
+		Ssc_PCSM_trigger_messages(&Ssc_PN_TxInformation[i]);
+		Ssc_PCSM_PNStartUP_TxDelay_status[i]   = TRUE;
+	}
+	else
+	{
+		Ssc_PCSM_PNStartUP_TxDelay_status[i]   = FALSE;
+	}
+	Ssc_PCSM_PNStartUP_TxRate_status[i]    = FALSE;
+	Ssc_PCSM_PNStartUP_TxRateEnd_status[i] = FALSE;
+}
+
+/******************************************************************************
+* Function    : Ssc_HandleCounterDecrement
+* Description : Helper function to handle the decrement of the counters
+* Arguments   : i
+* Return      : None
+******************************************************************************/
+static void Ssc_HandleCounterDecrement(uint16 i)
+{
+	/* Start decrementing the counter associated to SSC_CntSyncMsg_TxDelay from the time of the PN activation detection */
+	if (Ssc_PCSM_PNStartUP_TxDelay_counter[i] != 0u)
+	{
+		Ssc_PCSM_PNStartUP_TxDelay_counter[i]--;
+
+		/* if the counter just went to zero, reset all related counter sync timers.
+		* This is just to guard against more than one PN counter being active at the same time
+		*/
+		if (Ssc_PCSM_PNStartUP_TxDelay_counter[i] == 0u)
+		{
+			Ssc_PCSM_trigger_messages(&Ssc_PN_TxInformation[i]);
+			Ssc_PCSM_PNStartUP_TxDelay_status[i] = TRUE;
+		}
+	}
+	else
+	{
+		/* Start decrementing the counter associated to SSC_CntSyncMsg_PNStartUP_Tx_Rate after Start of Transmission Delay*/
+		if((Ssc_PCSM_PNStartUP_TxRateEnd_status[i] == FALSE) && (Ssc_PCSM_PNStartUP_TxRateINVALID_status[i] == FALSE))
+		{
+			if(Ssc_PCSM_PNStartUP_TxRate_counter[i] != 0u)
+			{
+				Ssc_PCSM_PNStartUP_TxRate_counter[i]--;
+			}
+			if(Ssc_PCSM_PNStartUP_TxRate_counter[i] == 0u)
+			{
+				Ssc_PCSM_trigger_messages(&Ssc_PN_TxInformation[i]);
+				Ssc_PCSM_PNStartUP_TxRate_status[i] = TRUE;
+				/* PRQA S 3469 1 */ /* It is necessary to use the following 'function-like macro' taking into account the RTE implementation */
+				Ssc_PCSM_PNStartUP_TxRate_counter[i] = 1000u*(uint64)Rte_CData_SSC_CntSyncMsg_PNStartUP_Tx_Rate() / SSC_PCSM_EXECUTION_RATE_IN_US;
+			}
+		}
+	}
+
+	/* Start decrementing the counter associated to SSC_CntSyncMsg_PNStartUP_Tx_Rate_End*/
+	if(Ssc_PCSM_PNStartUP_TxRateEnd_status[i] == FALSE)
+	{
+		if(Ssc_PCSM_PNStartUP_TxRateEnd_counter[i] != 0u)
+		{
+			Ssc_PCSM_PNStartUP_TxRateEnd_counter[i]--;
+		}
+		if(Ssc_PCSM_PNStartUP_TxRateEnd_counter[i] == 0u)
+		{
+			Ssc_PCSM_PNStartUP_TxRateEnd_status[i] = TRUE;
+		}
+	}
+}
+«ENDIF -»
+
+/******************************************************************************
+* Function    : Ssc_PCSM_Protected_Message_Processed
+* Description : Called each time a protected message is processed.
+* Arguments   : index of message
+* Return      : None
+******************************************************************************/
+/* PRQA S 1532 1 */ /*  non optimal reference of this function is tested and does not hinder functionality */
+FUNC(void, SUM_SSC_CODE) Ssc_PCSM_Protected_Message_Processed(Ssc_message_index index)
+{
+   if (index < SSC_NUM_TX_SECURED_MESSAGES)
+   {
+      if (Ssc_PCSM_message_counter[index] != 0u)
+      {
+         Ssc_PCSM_message_counter[index]--;
+      }
+   }
+}
+
+«IF Ssc_NumberTruncatedSecureTxPNs(ssc.sscConfigSet.sscPN) > 0 -»
+/******************************************************************************
+* Function    : Ssc_Reset_TransmittedPCSM_status
+* Description : Reset all related TransmittedPCSM status flag to FALSE so that Tx messages are
+* 				blocked until PSCM message is sent out.
+* Arguments   : pn_ptr - pointer to PN TransmittedPCSM write/read functions (in the context of the Init Runnable)
+* Return      : None
+* Remarks     : None
+******************************************************************************/
+/* PRQA S 1505 1*/ /* Actually it is used only once, in future it can be used more than once */
+void Ssc_Reset_TransmittedPCSM_status(const Ssc_PN_Tx_PSCM_InitStatus_Type* pn_ptr)
+{
+   boolean pscm_write_status[SSC_NUM_TX_SECURED_MESSAGES];
+   uint8 i;
+
+   /* PRQA S 2877 3*/ // The number of iterations depends on the configuration
+   for(i=0; i<SSC_NUM_TX_SECURED_MESSAGES; i++)
+   {
+     pscm_write_status[i] = FALSE;
+   }
+
+   pn_ptr->Ssc_Write_TransmittedPCSM(pscm_write_status);
+}
+
+/******************************************************************************
+* Function    : Ssc_PCSM_trigger_messages
+* Description : Reset all related counters to 0 so that messages will be sent out
+*               immediately.
+* Arguments   : pn_ptr - pointer to PN info
+* Return      : None
+******************************************************************************/
+void Ssc_PCSM_trigger_messages(const Ssc_PN_Tx_Info_Type* pn_ptr)
+{
+   uint16 i;
+
+   for (i = 0; i < pn_ptr->number_msgs; i++)
+   {
+      if (pn_ptr->msglist[i] < SSC_NUM_TX_SECURED_MESSAGES)
+      {
+         Ssc_PCSM_message_counter[pn_ptr->msglist[i]] = 0u;
+      }
+   }
+}
+«ENDIF -»
+«ENDIF -»
+
+#if ((SSC_PN_ACTIVE_COUNTER_RESYNC == STD_ON) && (SSC_NUM_RX_SECURED_MESSAGES > 0))
+/******************************************************************************
+* Function    : Ssc_RxCounter_Resync_Init
+* Description : Called at startup to initial data structures.
+* Arguments   : None
+* Return      : None
+* Remarks     : [$Satisfies $SDD_SSC 016]
+******************************************************************************/
+FUNC(void, SUM_SSC_CODE) Ssc_RxCounter_Resync_Init(void)
+{
+    uint32 i;
+
+    for (i = 0; i < SSC_RX_NUMBER_PNS; i++)
+    {
+        Ssc_RxCounter_Resync_previous_PN_status[i] = FALSE;
+    }
+}
+
+/******************************************************************************
+* Function    : Ssc_RxCounter_Resync_Process
+* Description : Called periodically to check the status of RX PNs.
+* Arguments   : Nome
+* Return      : None
+* Remarks     : [$Satisfies $SDD_SSC 017]
+******************************************************************************/
+FUNC(void, SUM_SSC_CODE) Ssc_RxCounter_Resync_Process(void)
+{
+    uint32 i, j, k;
+    boolean pnactive;
+
+    for (i = 0; i < SSC_RX_NUMBER_PNS; i++)
+    {
+        pnactive = Ssc_PN_RxInformation[i].Ssc_PduActive();
+
+        /* Check in the partial network just became active. */
+        if ((pnactive != FALSE) && (Ssc_RxCounter_Resync_previous_PN_status[i] == FALSE))
+        {
+            /* This partial network just became active, set the resync flag for all active counters
+             * related to this PN.
+             */
+            for (j = 0; j < Ssc_PN_RxInformation[i].number_msgs; j++)
+            {
+                /* Process the Tentative Counter if the MACT entry is enabled. */
+            	for(k=0u; k<Ssc_RxMessage_Configuration[Ssc_PN_RxInformation[i].msglist[j]].Ssc_MACTEntry->VariableFieldsCollection.VariableFieldsNumber; k++)
+            	{
+                    if (FALSE != Ssc_RxMessage_Configuration[Ssc_PN_RxInformation[i].msglist[j]].Ssc_MACTEntry->VariableFieldsCollection.VariableFields[k].EntryEnabled())
+                    {
+                        Ssc_Rxc_PN_active_counter_resync(Ssc_PN_RxInformation[i].msglist[j]);
+                        break;
+                    }
+            	}
+            }
+        }
+        Ssc_RxCounter_Resync_previous_PN_status[i] = pnactive;
+    }
+}
+#endif
+
+«ENDFILE»
+«ENDDEFINE»

@@ -1,0 +1,31 @@
+@startuml
+<style>
+interface {
+  backgroundColor #B8CED9
+  LineColor black
+}
+rectangle {
+  FontSize 13
+  FontName Bitstream Vera Sans
+  FontStyle bold
+  LineColor black
+  BackgroundColor #B8CED9
+ } 
+arrow {
+    LineColor black
+    FontColor black
+    FontName Bitstream Vera Sans
+    FontSize 13
+  }
+</style>
+skinparam ArrowColor black
+rectangle "Ssc_Main" as Main
+rectangle "SUSD" as Susd
+rectangle "IRV : Execution State" as Irv
+rectangle "Other SSC Modules" as Other
+SSC_Init --> Main
+Susd --> Main : PermitExecution
+Main --> Susd : SSC_SUSD_ShutdownPermission
+Main --> Irv
+Irv --> Other
+@enduml

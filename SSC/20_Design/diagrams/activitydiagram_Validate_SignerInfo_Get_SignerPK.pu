@@ -1,0 +1,21 @@
+@startuml
+start
+:Retrieve Key and Signature Lengths;
+:Configure Key in CSM;
+if (Key Configuration Success?) then (Yes)
+  :Set Key Validity in CSM;
+else (No)
+  :Return E_NOT_OK;
+  stop
+endif
+
+:Perform Signature Validation via CSM;
+if (Validation Result == CRYPTO_E_VER_NOT_OK) then (Yes)
+  :Set ret = E_NOT_OK;
+else (No)
+  :Set ret = E_OK;
+endif
+
+:Return ret;
+stop
+@enduml

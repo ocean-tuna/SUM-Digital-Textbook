@@ -1,0 +1,27 @@
+\chapter{DCM Configuration}
+\label{ch:DcmConf}
+
+\section{DID 0xF084}
+\label{sec:DcmConf0xF084}
+The integrator should configure the DcmDspDid properly for the dynamic data signal using DID \code{0xF084}. 
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[scale=0.5]{images/DID_F084_1.png}
+	\caption{Configuration Example for DID 0xF084 - Only One DID Signal}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[scale=0.5]{images/DID_F084_2.png}
+	\caption{Configuration Example for DID 0xF084 - Length and UINT8\_DYN}
+\end{figure}
+
+\textbf{NOTE:} There should be only one DcmDspDidSignal configured for the DID \code{0xF084} based on the specification SDV-6001. The data return length can vary from 1 byte to 3316 bytes.
+
+\section{DID 0xE010}
+\label{Subsection:DIDE010}
+The SSC module enables the configuration of DID 0xE010, which is used to provide or update the RMEC (Read Memory Enable Counter) value. The RMEC is a one-byte counter that is decremented by one each time
+the SSC module initializes. Once the RMEC reaches zero, the counter stops decrementing.
+\\To configure the DCM, the user shall add a reference in \textbf{Did\_E010\_Reference} that points to the DcmDspDid container. This container contains the configuration parameters that need to be set for this DID.
+(NOTE: an example of the DID parameters present under the DCM can be found in Section~\ref{sec:DcmConf0xF084}. For more information about the values for configuring this DID, refer to the specification SDV-6001)

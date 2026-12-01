@@ -1,0 +1,1002 @@
+import bsw;
+import bsw::SscModule;
+import bsw::ComModule;
+import bsw::ComModule::ComSignalGroup;
+import bsw::Sd;
+import AUTOSAR_Ssc::EcucModuleDefs;
+
+extension templates::mathlib;
+extension org::eclipse::xtend::util::stdlib::io;
+
+/* import your module here to make the types defined there available, e.g. import bsw::CanModule; */
+
+Integer Ssc_RID04DB_04CBMaxOutResponsePad16Bytes(List[Integer] l):
+/* Instead of use two rounds for converting bits to byte and then divide them to 16, it
+/* has been done in a single round: (x/8/16 == x/128) */
+	let res = (((l.get(0) + l.get(1) + l.get(2))/128)+1)*16 :
+	res
+;
+
+Integer getMax(Integer a, Integer b):
+	if a>b
+	then
+		a
+	else
+		b
+;
+
+Integer getMin(Integer a, Integer b):
+	if a<b
+	then
+		a
+	else
+		b
+;
+
+/* Count the Protected Messages */
+Integer Ssc_SecuredMessageCount(List[SscMessage] SscMessages) :
+    SscMessages.size
+;
+
+/* Count the Protected Transmit Messages */
+Integer Ssc_TxSecuredMessageCount(List[SscMessage] SscTxMessages) :
+    let listofTxmessages = SscTxMessages.select(e|e.sscMessageType == "TRANSMIT") :
+    listofTxmessages.size
+;
+
+/* Return TRUE If there is at least one Protected Received Messages not Truncated */
+Boolean Ssc_isRxNOTTruncatedSecuredMsgExisted(List[SscMessage] rxMsg) :
+    let listofRxmessages = rxMsg.select(e|((e.sscMessageType == "RECEIVE") && (e.sscAuthenticationId < 25769803776))) :
+    let listofNOTTruncatedRxmessages = listofRxmessages.select(e|e.sscSecOCRef.secOCFreshnessValueTruncLength == 64) :
+    if ((listofNOTTruncatedRxmessages.size > 0 )||(AnyRxSOMEIPMessage(rxMsg) == true))
+    then
+    (
+    	true
+    )
+    else
+    	false
+;
+
+/* Count the SEND Protected Transmit Messages with FV < 64 bit */
+Integer Ssc_TxTruncatedSecuredMessageCount(List[SscMessage] SscTxMessages) :
+/* sscAuthenticationId < 25769803776 (0x0600000000) means that message non-SOME/IP, always need SscSecOcRef */
+    let listofTxmessages = SscTxMessages.select(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId < 25769803776))) :
+    let listofTruncatedTxmessages = listofTxmessages.select(e|e.sscSecOCRef.secOCFreshnessValueTruncLength < 64) :
+    listofTruncatedTxmessages.size
+;
+
+/* Count the Protected Transmit Messages with FV == 64 bit */
+Integer Ssc_TxNotTruncatedSecuredMessageCount(List[SscMessage] SscTxMessages) :
+/* sscAuthenticationId < 25769803776 (0x0600000000) means that message non-SOME/IP */
+    let listofTxmessages = SscTxMessages.select(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId < 25769803776))) :
+    let listofTruncatedTxPdus = listofTxmessages.select(e|e.sscSecOCRef.secOCFreshnessValueTruncLength == 64) :
+    /* Service-based traffic (Auth_ID >= 25769803776 (0x0600000000)) always 64 bits FV */
+    let listofTruncatedTxServiceBased = SscTxMessages.select(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 25769803776))) :
+    /* Append list of truncated Tx ServiceBased with list of truncated Tx Pdus to be one list */
+    let listofTruncatedTxmessages = listofTruncatedTxServiceBased.addAll(listofTruncatedTxPdus):
+    listofTruncatedTxmessages.size
+;
+
+/* Count the Protected Receive Messages */
+Integer Ssc_RxSecuredMessageCount(List[SscMessage] SscRxMessages) :
+    let listofRxmessages = SscRxMessages.select(e|e.sscMessageType == "RECEIVE") :
+    listofRxmessages.size
+;
+
+/* Get size of Received service-based message */
+Integer Ssc_RxSecuredMsg_SOMEIP_Count(List[SscMessage] SscMessages) :
+/* sscAuthenticationId >= 25769803776 (0x0600000000) means that SOME/IP message */
+    let RxMessageList = SscMessages.select(e | ((e.sscMessageType == "RECEIVE") && (e.sscAuthenticationId >= 25769803776))) :
+    RxMessageList.size
+;
+
+/* Count numbers of RX SOME/IP message configured */
+Boolean AnyRxSOMEIPMessage(List[SscMessage] SscMessages) :
+/* sscAuthenticationId >= 25769803776 (0x0600000000) means that message SOME/IP */
+	let RxSOMEIPMessageList = Ssc_RxSecuredMessageList(SscMessages).select(e|e.sscAuthenticationId >= 25769803776) :
+	(RxSOMEIPMessageList.size > 0)? true:false
+;
+
+/* Get a list of Protected Messages */
+List Ssc_SecuredMessageList(List[SscMessage] SscMessages) :
+    let listofmessages = SscMessages :
+    listofmessages
+;
+
+/* Get a list of Protected Transmit Messages */
+List Ssc_TxSecuredMessageList(List[SscMessage] SscMessages) :
+    let listofTxmessages_1 = SscMessages.select(e|e.sscMessageType == "TRANSMIT") :
+    listofTxmessages_1
+;
+
+/* Check if the transmitted messages is non-Service protocol */
+Boolean isSscMsg_ServiceBased(SscMessage msg) :
+/* sscAuthenticationId >= 25769803776 (0x0600000000) means that message service-based */
+    if (msg.sscAuthenticationId >= 25769803776) then
+    (
+    	true
+    )
+    else
+    	false
+;
+
+/* Get a list of Truncated Protected Transmit Messages */
+List Ssc_TxTruncatedSecuredMessageList(List[SscMessage] SscMessages) :
+/* sscAuthenticationId < 25769803776 (0x0600000000) means that message non-SOME/IP, always need SscSecOcRef */
+    let listofTxMessages = SscMessages.select(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId < 25769803776))) :
+    let listofTruncatedMessages = listofTxMessages.select(e|e.sscSecOCRef.secOCFreshnessValueTruncLength < 64):
+    listofTruncatedMessages
+;
+
+/* Get a list of NOT Truncated Protected Transmit Messages */
+List Ssc_TxNotTruncatedSecuredMessageList(List[SscMessage] SscMessages) :
+/* sscAuthenticationId < 25769803776 (0x0600000000) means that message non-SOME/IP */
+    let listofTxPdus = SscMessages.select(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId < 25769803776))) :
+    let listofNotTruncatedTxPdus = listofTxPdus.select(e|e.sscSecOCRef.secOCFreshnessValueTruncLength == 64):
+    /* Service-based traffic (Auth_ID >= 25769803776 (0x0600000000)) always 64 bits FV */
+    let listofTruncatedTxServiceBased = SscMessages.select(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 25769803776))) :
+    /* Append list of truncated Tx ServiceBased with list of truncated Tx Pdus to be one list */
+    let listofNotTruncatedMessages = listofTruncatedTxServiceBased.addAll(listofNotTruncatedTxPdus):
+    listofNotTruncatedMessages
+;
+
+/* Get a list of Transmit Messages */
+List Ssc_TxMessageList(List[SscMessage] SscMessages) :
+    let listofTxmessages_1 = SscMessages.select(e|e.sscMessageType == "TRANSMIT") :
+    listofTxmessages_1
+;
+
+/* Get a list of Protected Receive Messages */
+List Ssc_RxSecuredMessageList(List[SscMessage] SscMessages) :
+    let listofRxmessages_1 = SscMessages.select(e|e.sscMessageType == "RECEIVE") :
+    listofRxmessages_1
+;
+
+/* Get a list of Protected Receive Messages */
+List Ssc_RxSecuredMsgList_nonSOMEIP(List[SscMessage] SscMessages) :
+/* sscAuthenticationId < 25769803776 (0x0600000000) means that message is non-SOME/IP */
+    let listofRxmessages_1 = SscMessages.select(e|(e.sscMessageType == "RECEIVE") && (e.sscAuthenticationId < 25769803776)) :
+    listofRxmessages_1
+;
+
+/* Get a list of Protected Tranmitted Messages non-SOME/IP*/
+List Ssc_TxSecuredMsgList_nonSOMEIP(List[SscMessage] SscMessages) :
+/* sscAuthenticationId < 25769803776 (0x0600000000) means that message is non-SOME/IP */
+    let listofTxmessages_1 = SscMessages.select(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId < 25769803776))) :
+    listofTxmessages_1
+;
+
+/* Creates a sublist of all Transmit Messages relevant for PNx */
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+List Ssc_TxMessagesPNxList(Integer CurrentPNId, List[SscPN] SscPNs) :
+    let CurrentPN_1 = SscPNs.selectFirst(e|e.pNId.comMPncId == CurrentPNId ):
+    let MessagesPNxList_1 = CurrentPN_1.sscMessageRef:
+    let TxMessagesPNxList_1 = MessagesPNxList_1.select(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592))):
+    TxMessagesPNxList_1
+;
+
+/* Creates a sublist of all Secure Transmit Messages relevant for PNx */
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+List Ssc_TxSecureMessagesPNxList(Integer CurrentPNId, List[SscPN] SscPNs) :
+    let CurrentPN_1 = SscPNs.selectFirst(e|e.pNId.comMPncId == CurrentPNId ):
+    let MessagesPNxList_1 = CurrentPN_1.sscMessageRef:
+    let TxMessagesPNxList_1 = MessagesPNxList_1.select(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592))):
+    TxMessagesPNxList_1
+;
+
+/* Creates a sublist of all Receive Messages relevant for PNx */
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+List Ssc_RxMessagesPNxList(Integer CurrentPNId,List[SscPN] SscPNs) :
+    let CurrentPN_1 = SscPNs.selectFirst(e|e.pNId.comMPncId == CurrentPNId ):
+    let MessagesPNxList_1 = CurrentPN_1.sscMessageRef:
+    let RxMessagesPNxList_1 = MessagesPNxList_1.select(e|((e.sscMessageType == "RECEIVE") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592))):
+    RxMessagesPNxList_1
+;
+
+/* Creates a sublist of all Secure Receive Messages relevant for PNx. All messages configured in SSC are authenticated */
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+List Ssc_RxSecureMessagesPNxList(Integer CurrentPNId,List[SscPN] SscPNs) :
+    let CurrentPN_1 = SscPNs.selectFirst(e|e.pNId.comMPncId == CurrentPNId ):
+    let MessagesPNxList_1 = CurrentPN_1.sscMessageRef:
+    let RxMessagesPNxList_1 = MessagesPNxList_1.select(e|((e.sscMessageType == "RECEIVE") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592))):
+    RxMessagesPNxList_1
+;
+
+
+Integer Ssc_NumberRxMessagesinPN(SscPN pn) :
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+    let messages = pn.sscMessageRef :
+    let rxmessages = messages.select(e|((e.sscMessageType == "RECEIVE") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592))):
+    let number = rxmessages.size :
+    number
+;
+
+
+Integer Ssc_NumberSecureRxMessagesinPN(SscPN pn) :
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+    let messages = pn.sscMessageRef :
+    let rxmessages = messages.select(e|((e.sscMessageType == "RECEIVE") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592))):
+    rxmessages.size
+;
+
+
+Integer Ssc_NumberMessagesinPN(SscPN pn) :
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+    let messages = pn.sscMessageRef :
+    let txmessages = messages.select(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592))):
+    let number = txmessages.size :
+    number
+;
+
+Integer Ssc_NumberSecureTxMessagesinPN(SscPN pn) :
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+    let messages = pn.sscMessageRef :
+    let txmessages = messages.select(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592))):
+    let number = txmessages.size :
+    number
+;
+
+/* Count the number of PNs having authenticated transmit messages */
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+Integer Ssc_NumberSecureTxPNs(List[SscPN] SscPNs) :
+    let PNsWithTxMessages = SscPNs.select(e|e.sscMessageRef.exists(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592)))):
+    let numberpns = PNsWithTxMessages.size :
+    numberpns
+;
+
+/* Count the number of PNs having authenticated transmit messages with a FV < 64 bit. */
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+Integer Ssc_NumberTruncatedSecureTxPNs(List[SscPN] SscPNs) :
+    let PNsWithTxMessages = SscPNs.select(e|e.sscMessageRef.exists(e|(e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592))) :
+    let numberpns = PNsWithTxMessages.select(e|e.sscMessageRef.exists(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592) && (e.sscSecOCRef.secOCFreshnessValueTruncLength < 64)))) :
+    let nmbr = numberpns.size :
+    nmbr
+;
+
+/* Count the number of PNs having authenticated receive messages */
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+Integer Ssc_NumberSecureRxPNs(List[SscPN] SscPNs) :
+    let PNsWithRxMessages = SscPNs.select(e|e.sscMessageRef.exists(e|((e.sscMessageType == "RECEIVE") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592)))):
+    let numberpns = PNsWithRxMessages.size :
+    numberpns
+;
+
+/* Creates a sublist of all PNs containing Tx Messages */
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+List Ssc_TxPNsList(List[SscPN] SscPNs) :
+    let PNsWithTxMessages = SscPNs.select(e|e.sscMessageRef.exists(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592)))):
+    PNsWithTxMessages
+;
+
+/* Creates a sublist of all PNs containing Tx Truncated Messages */
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+List Ssc_TxTruncatedPNsList(List[SscPN] SscPNs) :
+    let PNsWithTxMessages = SscPNs.select(e|e.sscMessageRef.exists(e|(e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592))):
+    let PNsWithTruncatedTxMessages =  PNsWithTxMessages.select(e|e.sscMessageRef.exists(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592) && (e.sscSecOCRef.secOCFreshnessValueTruncLength < 64)))):
+    PNsWithTruncatedTxMessages
+;
+
+/* Creates a sublist of all PNs containing Tx Non-Truncated Messages */
+/* PN config applies only to CAN traffic (AuthID 0x01...) in range [4294967296, 8589934591] */
+List Ssc_TxNotTruncatedPNsList(List[SscPN] SscPNs) :
+    let PNsWithTxMessages = SscPNs.select(e|e.sscMessageRef.exists(e|(e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592))):
+    let PNsWithTruncatedTxMessages =  PNsWithTxMessages.select(e|e.sscMessageRef.exists(e|((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592) && (e.sscSecOCRef.secOCFreshnessValueTruncLength == 64)))):
+    PNsWithTruncatedTxMessages
+;
+
+/* Creates a sublist of all PNs containing Rx Messages */
+List Ssc_RxPNsList(List[SscPN] SscPNs) :
+    let PNsWithRxMessages = SscPNs.select(e|e.sscMessageRef.exists(e|e.sscMessageType == "RECEIVE")):
+    PNsWithRxMessages
+;
+
+/* Creates a sublist of PNs containing CAN Rx Messages only (AuthID 0x01...) */
+/* Used for RP_PNC_ActiveRxPDUEnable_PN_* ports -- PN concept applies to CAN only */
+List Ssc_RxPNsList_CAN(List[SscPN] SscPNs) :
+    let PNsWithRxMessages = SscPNs.select(e|e.sscMessageRef.exists(e|((e.sscMessageType == "RECEIVE") && (e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592)))):
+    PNsWithRxMessages
+;
+
+/* Creates a sublist of all PNs containing the given message shortName */
+List Ssc_PNsListWithRxMessage(List[SscPN] SscPNs, SscMessage message) :
+    SscPNs.select(e|e.sscMessageRef.exists(e|e.shortName==message.shortName))
+;
+
+
+/* Returns the size of PNs containing the Message */
+List Ssc_PNsListSizeForMessage(List[SscPN] SscPNs, SscMessage message) :
+    let PNsWithMessage = SscPNs.select(e|e.sscMessageRef.contains(message)):
+    let numberpns = PNsWithMessage.size :
+    numberpns
+;
+
+/* Creates a sublist of all unique Key Slot Numbers referenced in the MACT */
+List[Integer] Ssc_UniqueKeySlotNumberList(List[SscMessage] SscMessages) :
+    let RxSecuredMessageList = Ssc_RxSecuredMessageList(SscMessages) :
+    let KeySlotNumberList = RxSecuredMessageList.sscMessageInfo.sscKeySlotNumber :
+    KeySlotNumberList.toSet()
+;
+
+
+Integer Ssc_calculateLsb(Integer bitpos, Integer netSigSize) :
+    (bitpos - (netSigSize - 1)) + (((Ssc_bitToByte(bitpos)) - (Ssc_bitToByte(bitpos - (netSigSize - 1)))) * 16)
+;
+
+Integer Ssc_bitToByte(Integer bit):
+    bit < 0 ?  -((7 - bit)/8) : bit/8
+;
+
+String KSPSFLastByteMask(Integer length):
+    if length == 1 then
+        "80"
+    else if length == 2 then
+        "C0"
+    else if length == 3 then
+        "E0"
+    else if length == 4 then
+        "F0"
+    else if length == 5 then
+        "F8"
+    else if length == 6 then
+        "FC"
+    else if length == 7 then
+        "FE"
+    else
+        "00"
+;
+
+String ZeroPaddedByte(Integer value):
+    let digit_low = value.RemainderOf(16).convertToHex():
+    let digit_high = (value/16).convertToHex():
+    if value < 256 then
+        digit_high.toString().toUpperCase() + digit_low.toString().toUpperCase()
+    else
+        throwError("Value " + value + " cannot be represented as a byte")
+;
+
+String SscMACTEntryCalibrationName(SscMessage message, SscMessageInfo messageInfo):
+      messageInfo.sscTxModule + "_" + message.sscAuthenticationId
+;
+
+/* Get a list of unique Secured Signal Groups of type sscMessageType */
+List Ssc_TypedSecuredSecOCList_nonSOMEIP(List[SscMessage] SscMessages, String sscMessageType) :
+	if sscMessageType=="Rx" then
+		Ssc_RxSecuredSecOCList_nonSOMEIP(SscMessages)
+	else if sscMessageType=="Tx" then
+		Ssc_TxSecuredSecOCList_nonSOMEIP(SscMessages)
+;
+
+/* Get a list of unique Receive SecOCEntries - nonSOMEIP */
+List Ssc_RxSecuredSecOCList_nonSOMEIP(List[SscMessage] SscMessages) :
+/* sscAuthenticationId < 25769803776 (0x0600000000) means that message non-SOME/IP */
+    let RxMessageList = SscMessages.select(e | ((e.sscMessageType == "RECEIVE") && (e.sscAuthenticationId < 25769803776))) :
+    let RxSecOCList = RxMessageList.sscSecOCRef :
+    RxSecOCList.toSet()
+;
+
+/* Get a list of Transmit SecOCEntries - nonSOMEIP */
+List Ssc_TxSecuredSecOCList_nonSOMEIP(List[SscMessage] SscMessages) :
+/* sscAuthenticationId < 25769803776 (0x0600000000) means that message non-SOME/IP */
+    let TxMessageList = SscMessages.select(e | ((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId < 25769803776))) :
+    let TxSecOCList = TxMessageList.sscSecOCRef :
+    TxSecOCList
+;
+
+/* Get a list of Secured service-based message of type sscMessageType */
+List Ssc_TypedSecuredMsgList_SOMEIP(List[SscMessage] SscMessages, String sscMessageType) :
+	if sscMessageType=="Rx" then
+		Ssc_RxSecuredMsgList_SOMEIP(SscMessages)
+	else if sscMessageType=="Tx" then
+		Ssc_TxSecuredMsgList_SOMEIP(SscMessages)
+;
+
+/* Get a list of Received service-based message */
+List Ssc_RxSecuredMsgList_SOMEIP(List[SscMessage] SscMessages) :
+/* sscAuthenticationId >= 25769803776 (0x0600000000) means that SOME/IP message */
+    let RxMessageList = SscMessages.select(e | ((e.sscMessageType == "RECEIVE") && (e.sscAuthenticationId >= 25769803776))) :
+    RxMessageList
+;
+
+/* Get a list of Transmitted service-based message */
+List Ssc_TxSecuredMsgList_SOMEIP(List[SscMessage] SscMessages) :
+/* sscAuthenticationId >= 25769803776 (0x0600000000) means that SOME/IP message */
+    let TxMessageList = SscMessages.select(e | ((e.sscMessageType == "TRANSMIT") && (e.sscAuthenticationId >= 25769803776))) :
+    TxMessageList
+;
+
+/* Get a list of unique Secured Signal Groups */
+List Ssc_SecuredSecOCList_nonSOMEIP(List[SscMessage] SscMessages) :
+/* sscAuthenticationId < 25769803776 (0x0600000000) means that message non-SOME/IP */
+    let MsgList_nonSOMEIP = SscMessages.select(e | e.sscAuthenticationId < 25769803776) :
+    let SecOCList = MsgList_nonSOMEIP.sscSecOCRef :
+    SecOCList.toSet()
+;
+
+/* Get a list of secured service-based messages */
+List Ssc_SecuredMsgList_SOMEIP(List[SscMessage] SscMessages) :
+/* sscAuthenticationId >= 25769803776 (0x0600000000) means that SOME/IP message */
+    let MsgList_SOMEIP = SscMessages.select(e | e.sscAuthenticationId >= 25769803776) :
+    MsgList_SOMEIP
+;
+
+/* Return n copies of a filler string */
+String FillString(String filler, Integer n):
+    if n == 0 then
+        ""
+    else
+        filler + FillString(filler, n - 1)
+;
+
+/* Return an integer not in the provided list, lower than a maximum value */
+Integer GetIntegerNotIn(List[Integer] existing, Integer max):
+    0.upTo(max).without(existing).flatten().first()
+;
+
+/* Return the number of bytes necessary to represent a n-bit number */
+Integer BytesToRepresentBits(Integer n):
+    if n < 0 then
+        throwError("Cannot represent a negative number of bits (" + n + " )!")
+    else if n == 0 then
+        0
+    else
+        ((n - 1) / 8) + 1
+;
+
+/* Return the length in bytes of a ComSignalType */
+Integer ComSignalTypeByteLen(String t):
+    if (t == "BOOLEAN" || t == "UINT8" || t == "UINT8_DYN" || t == "UINT8_N" || t == "SINT8") then
+        1
+    else if (t == "UINT16" || t == "SINT16") then
+        2
+    else if (t == "UINT32" || t == "SINT32" || t == "FLOAT32") then
+        4
+    else if (t == "UINT64" || t == "SINT64" || t == "FLOAT64") then
+        8
+    else
+        throwError("Unknown ComSignalType (" + t + " )!")
+;
+
+/* Convert the Key Slot Number (Dec) to Key_ID (Hex) */
+String KSNtoKeyID(Integer KSN):
+    if KSN == 255 then
+        "1"
+    else if KSN.RemainderOf(10) == 1 then
+        "4"
+    else if KSN.RemainderOf(10) == 2 then
+        "5"
+    else if KSN.RemainderOf(10) == 3 then
+        "6"
+    else if KSN.RemainderOf(10) == 4 then
+        "7"
+    else if KSN.RemainderOf(10) == 5 then
+        "8"
+    else if KSN.RemainderOf(10) == 6 then
+        "9"
+    else if KSN.RemainderOf(10) == 7 then
+        "A"
+    else if KSN.RemainderOf(10) == 8 then
+        "B"
+    else if KSN.RemainderOf(10) == 9 then
+        "C"
+    else if KSN.RemainderOf(10) == 0 then
+        "D"
+;
+
+/* Count the Default Memory Ranges */
+Integer Ssc_DefaultRangesCount(SscConfigSet SscConfigSets) :
+    SscConfigSets.sscMemoryRange.select(e | e.sscMemoryRangeType == "DEFAULT").size
+;
+/*Check if the Default Memory Ranges exists*/
+ Boolean isSsc_DefaultRangeExisting(SscConfigSet SscConfigSets) :
+ 	(Ssc_DefaultRangesCount(SscConfigSets) > 0) ? true : false;
+
+/* Count the Unlock Memory Ranges */
+Integer Ssc_UnlockRangesCount(SscConfigSet SscConfigSets) :
+    SscConfigSets.sscMemoryRange.select(e | e.sscMemoryRangeType == "UNLOCK").size
+;
+/*Check if the Unlock Memory Ranges exists*/
+ Boolean isSsc_UnlockRangeExisting(SscConfigSet SscConfigSets) :
+  	(Ssc_UnlockRangesCount(SscConfigSets) > 0) ? true : false;
+
+/* Count the Whitelisted Memory Ranges */
+Integer Ssc_WhitelistedRangesCount(SscConfigSet SscConfigSets) :
+    SscConfigSets.sscMemoryRange.select(e | e.sscMemoryRangeType == "WHITELISTED").size
+;
+
+/*Check if the Unlock Memory Ranges exists*/
+ Boolean isSsc_WhitelistedRangeExisting(SscConfigSet SscConfigSets) :
+   (Ssc_WhitelistedRangesCount(SscConfigSets) > 0) ? true : false;
+
+/* Get a list of Default Memory Ranges */
+List Ssc_DefaultRangesList(SscConfigSet SscConfigSets) :
+    let listOfRanges = SscConfigSets.sscMemoryRange.select(e | e.sscMemoryRangeType == "DEFAULT") :
+    listOfRanges
+;
+
+/* Get a list of Unlock Memory Ranges */
+List Ssc_UnlockRangesList(SscConfigSet SscConfigSets) :
+    let listOfRanges = SscConfigSets.sscMemoryRange.select(e | e.sscMemoryRangeType == "UNLOCK") :
+    listOfRanges
+;
+
+/* Get a list of Whitelisted Memory Ranges */
+List Ssc_WhitelistedRangesList(SscConfigSet SscConfigSets) :
+    let listOfRanges = SscConfigSets.sscMemoryRange.select(e | e.sscMemoryRangeType == "WHITELISTED") :
+    listOfRanges
+;
+
+/*Address CysInfoBlockA */
+String Ssc_GetCysInfoBlockA_Address(SscConfigSet SscConfigSets):
+	let BlockA_info = SscConfigSets.sscAPSRKP.sscCysInfoBlocks.select(e | e.sscCysInfoBlock_Id == "SscCysInfoBlockA").first():
+	let Block_address = BlockA_info.sscCysInfoBlock_StartAddress:
+	Block_address
+;
+
+/*Address CysInfoBlockB */
+String Ssc_GetCysInfoBlockB_Address(SscConfigSet SscConfigSets):
+	let BlockB_info = SscConfigSets.sscAPSRKP.sscCysInfoBlocks.select(e | e.sscCysInfoBlock_Id == "SscCysInfoBlockB").first():
+	let Block_address = BlockB_info.sscCysInfoBlock_StartAddress:
+	Block_address
+;
+
+/*Address BootInfoBlock */
+String Ssc_BootInfoBlock_Address(SscConfigSet SscConfigSets):
+	let Block_address = SscConfigSets.sscSBAT.sscBootInfoBlockStartAddress:
+	Block_address
+;
+
+List Ssc_HashRootPublicKeyDIDSignal(List HashDIDSignals) :
+    HashDIDSignals.selectFirst(e|e.dcmDspDidByteOffset == 0)
+;
+
+List Ssc_HashMessageAuthenticationCode(List HashDIDSignals) :
+    HashDIDSignals.selectFirst(e|e.dcmDspDidByteOffset == 32)
+;
+
+Integer SSC_GetPadded16(Integer n):
+    ((n/16)*16)+((n-16*(n/16))*16)
+;
+
+/* Returns TRUE if the message is CAN traffic (AuthID 0x01...) range [4294967296, 8589934591] */
+Boolean isSscMsg_CANTraffic(SscMessage SscMsg) :
+    (SscMsg.sscAuthenticationId >= 4294967296) && (SscMsg.sscAuthenticationId < 8589934592)
+;
+
+/* Count CAN-only authenticated messages (used by validation) */
+Integer Ssc_SecuredMessageCount_CAN(List[SscMessage] SscMessages) :
+    SscMessages.select(e|(e.sscAuthenticationId >= 4294967296) && (e.sscAuthenticationId < 8589934592)).size
+;
+
+/* Check the MAC Length specified in the SecOCAuthInfoTruncLength parameter shall not be greater than CsmMacGenerateResultLength of the corresponding CsmPrimitive */
+Boolean SSC_CheckSecuredTx_nonSOMEIP(SscMessage sscMsg):
+    sscMsg.sscSecOCRef.secOCAuthInfoTruncLength <= sscMsg.sscMessageInfo.first().sscCsmJobRef.csmJobPrimitiveRef.csmMacGenerate.csmMacGenerateConfig.csmMacGenerateResultLength * 8
+;
+
+/* Check whether to have at least one Protected Messages related to service based  */
+Boolean isExistSscMsg_ServiceBased(List[SscMessage] SscMessages):
+    if (SscMessages != null)
+    then
+    	((SscMessages.select(e | (e.sscAuthenticationId >= 25769803776)).size > 0) ? true:false)
+    else
+    	false
+;
+/* Check if any two entries the same AUT_ID */
+Boolean isSscAuthIdSame(List[SscMessage] SscMessages):
+	SscMessages.forAll(a1 |SscMessages.notExists(a2 |(a1 != a2) && ((a1.sscAuthenticationId == a2.sscAuthenticationId))))
+;
+
+/* Check if there are two counters the sane ID */
+Boolean isSscAnyCounterSyncIdSame(List[SscMessage] SscMessages):
+	let listMessageWithCounterSync = SscMessages.select(e|e.sscCounterSyncMsg != null):
+	listMessageWithCounterSync.forAll(a1 | (a1.sscSecOCRef.secOCFreshnessValueTruncLength == 64) || listMessageWithCounterSync.notExists(a2 | (a2.sscSecOCRef.secOCFreshnessValueTruncLength < 64) && (a1 != a2) && ((a1.sscCounterSyncMsg.sscCounterIdByte0 == a2.sscCounterSyncMsg.sscCounterIdByte0) && (a1.sscCounterSyncMsg.sscCounterIdByte1 == a2.sscCounterSyncMsg.sscCounterIdByte1) && (a1.sscCounterSyncMsg.sscCounterIdByte2 == a2.sscCounterSyncMsg.sscCounterIdByte2) && (a1.sscCounterSyncMsg.sscCounterIdByte3 == a2.sscCounterSyncMsg.sscCounterIdByte3) && (a1.sscCounterSyncMsg.sscCounterIdByte4 == a2.sscCounterSyncMsg.sscCounterIdByte4))))
+;
+
+Boolean isSscAnyCounterSyncIdSame_RxMessage(List[SscMessage] SscMessages):
+	let listMessageWithCounterSync = SscMessages.select(e|e.sscCounterSyncMsg != null):
+	listMessageWithCounterSync.forAll(a1 | (a1.sscMessageType == "RECEIVE") || (a1.sscSecOCRef.secOCFreshnessValueTruncLength == 64) || listMessageWithCounterSync.notExists(a2 | a1 != a2 && (a1.sscCounterSyncMsg == a2.sscCounterSyncMsg)))
+;
+
+Boolean isSscAnyCounterSyncIdSame_TxMessage(List[SscMessage] SscMessages):
+	let listMessageWithCounterSync = SscMessages.select(e|e.sscCounterSyncMsg != null):
+	listMessageWithCounterSync.forAll(a1 | (a1.sscMessageType == "TRANSMIT") || (a1.sscSecOCRef.secOCFreshnessValueTruncLength == 64) || listMessageWithCounterSync.notExists(a2 | a1 != a2 && (a1.sscCounterSyncMsg == a2.sscCounterSyncMsg)))
+;
+
+/* Number of services (client and server) configured in a SD instance. */
+Integer SscNumberSDServices(List[SdClientService] SdClient, List[SdServerService] SdServer):
+  SdClient.size + SdServer.size
+;
+
+/* Count the nonSOME/IP Protected Messages */
+Integer Ssc_SecuredMessageCount_nonSOMEIP(List[SscMessage] SscMessages) :
+    Ssc_RxSecuredMsgList_nonSOMEIP(SscMessages).size + Ssc_TxSecuredMsgList_nonSOMEIP(SscMessages).size
+;
+
+/* Return TRUE if the Security Peripheral is supported */
+Boolean isSscSecPIntegrated(SscGeneral sscCfg):
+    sscCfg.intgrtedSecrtyPeriphrlKeyStrgPresent
+;
+
+/* Return TRUE if the sscAPSRKP_Support is enabled */
+Boolean isSscAPSRKPSupport(SscGeneral sscCfg):
+    sscCfg.sscAPSRKP_Support
+;
+
+/* Return TRUE if RID 200 should be available based on actual configuration */
+/* RID 200 is OPTIONAL and code is only generated when explicitly configured in DCM reference */
+Boolean isRid200Available(Ssc ssc):
+	(ssc.sscConfigSet.sscDcmReferences.routineService_200_Reference != null)
+;
+
+/* Return TRUE if the InVehicleMessageAuthenticationSupported is enabled */
+Boolean isInVehicleMessageAuthenticationSupported(SscGeneral sscCfg):
+	sscCfg.inVehicleMessageAuthentictnSupprted
+;
+
+/* Returns TRUE if the DID Read should be done using the static function */
+Boolean isDIDReadStatic(DcmDspData data):
+    data.dcmDspDataUsePort == "USE_DATA_SYNCH_FNC"
+;
+
+/* Returns TRUE if the DID Read is done using an asynchronous C/S interface */
+isDIDReadCSAsynch(DcmDspData data):
+    data.dcmDspDataUsePort == "USE_DATA_ASYNCH_CLIENT_SERVER"
+;
+
+/* Returns TRUE if the DID has a dynamic length */
+Boolean isDIDLengthDynamic(DcmDspData data):
+    data.dcmDspDataType == "UINT8_DYN"
+;
+
+Boolean isDidSupported(DcmDspDid did):
+    did.dcmDspDidSignal.exists(sig|sig.isDidSignalSupported()) &&
+    !((did.dcmDspDidIdentifier >= 62144)&&(did.dcmDspDidIdentifier <= 62207))
+;
+
+/* Returns TRUE if the DidSignal is readable via one of the module permitted interfaces and, if the signal is read via static function, a ReadData function is provided in the ReadFnc configuration parameter */
+Boolean isDidSignalSupported(DcmDspDidSignal signal):
+    ((signal.dcmDspDidDataRef.dcmDspDataUsePort == "USE_DATA_ASYNCH_CLIENT_SERVER") || (signal.dcmDspDidDataRef.dcmDspDataUsePort == "USE_DATA_SYNCH_CLIENT_SERVER") || (signal.dcmDspDidDataRef.dcmDspDataUsePort == "USE_DATA_SYNCH_FNC")) && // Only these three are supported
+    (signal.dcmDspDidDataRef.isDIDReadStatic() ? (signal.dcmDspDidDataRef.dcmDspDataReadFnc != null) : true
+    )
+;
+
+/* Returns TRUE if the DcmDspData needs a ConditionCheckRead operation */
+Boolean isConditionCheckReadFncUsed(DcmDspData data):
+    data.dcmDspDataConditionCheckReadFncUsed
+;
+
+/* Return all the DID instances defined in DCM; Only those thare have a signal supported by the isDidSignalSupported. */
+List[DcmDspDid] getSupportedDids(SscGeneral sscCfg):
+    sscCfg.eRootContainer.dcm.dcmConfigSet.dcmDsp.dcmDspDid
+    .select(e | e.hasDcmDspDidRead() && e.isDidSupported() && e.isDIDValid())
+;
+
+List[DcmDspDidSignal] getSupportedDidSignals(DcmDspDid did):
+    did.dcmDspDidSignal.select(e | e.isDidSignalSupported())
+;
+
+/* Return TRUE if the SBAT_V2 is enabled */
+Boolean isSscSBATV2Support(SscGeneral sscCfg):
+   sscCfg.parent.sscConfigSet.sscSBAT != null && sscCfg.parent.sscConfigSet.sscSBAT.sscSBATTypeSupported == "SBAT_V2"
+;
+
+/* Return TRUE if the SBAT_V1 is enabled */
+Boolean isSscSBATV1Support(SscGeneral sscCfg):
+    sscCfg.parent.sscConfigSet.sscSBAT != null && sscCfg.parent.sscConfigSet.sscSBAT.sscSBATTypeSupported == "SBAT_V1"
+;
+
+/* Return TRUE if the SBAT V1 or V2 is enabled */
+Boolean isSscSBATV1orV2Support(SscGeneral sscCfg):
+    sscCfg.parent.sscConfigSet.sscSBAT != null && sscCfg.parent.sscConfigSet.sscSBAT.sscSBATTypeSupported != null
+;
+
+/* Return TRUE if the SscSBATNumCalibrationRegions is configured */
+Boolean isSscSBATNumCalibrationRegionsConfigured(SscConfigSet sscCfg):
+    sscCfg.sscSBAT.sscSBATNumCalibrationRegions != null
+;
+
+/* Return TRUE if the SscSBATNumApplicationRegions is configured */
+Boolean isSscSBATNumApplicationRegionsConfigured(SscConfigSet sscCfg):
+    sscCfg.sscSBAT.sscSBATNumApplicationRegions != null
+;
+
+/* Return TRUE if the SscSBATNumProtectedCalPartitions is configured */
+Boolean isSscSBATNumProtectedCalPartitionsConfigured(SscConfigSet sscCfg):
+    sscCfg.sscSBAT.sscSBATNumProtectedCalPartitions != null
+;
+
+/* Return TRUE if the SscSecureBootSupported is enabled */
+Boolean isSscSecureBootSupport(SscConfigSet sscCfg):
+    sscCfg.sscSBAT != null && sscCfg.sscSBAT.sscSecureBootSupported == true
+;
+
+/* Return TRUE if the SscSecureBootSupported is configured */
+Boolean isSscSecureBootSupportConfigured(SscConfigSet sscCfg):
+    sscCfg.sscSBAT.sscSecureBootSupported != null
+;
+
+/* Return TRUE if the SscSBATAsciiPartNumberPresent is configured */
+Boolean isSscSBATAsciiPartNumberPresentConfigured(SscConfigSet sscCfg):
+    sscCfg.sscSBAT.sscSBATAsciiPartNumberPresent != null
+;
+
+/* Return TRUE if the sscBootInfoBlockStartAddress is configured */
+Boolean isSscBootInfoBlockStartAddressConfigured(SscConfigSet sscCfg):
+    sscCfg.sscSBAT.sscBootInfoBlockStartAddress != null
+;
+
+/* Return TRUE if the additionalAuthSoftPartSupported is enabled */
+Boolean isAdditionalAuthSupported(SscGeneral sscCfg):
+    sscCfg.sscAddAuthSoftPartSupported
+;
+
+/* Return TRUE if the Message Authentication is supported */
+Boolean isIVMASupported(SscGeneral sscCfg):
+    sscCfg.inVehicleMessageAuthentictnSupprted
+;
+
+/* Return TRUE if the integrated security peripheral is enabled */
+Boolean isSecPSupport(SscGeneral sscCfg):
+    sscCfg.intgrtedSecrtyPeriphrlKeyStrgPresent
+;
+
+/* If APSRKP is supported, it returns a value concerning the type of RID and the number of record(s) supported, otherwise it returns 0 */
+Integer Ssc_APSRKS_E0B4_Value(Ssc ssc):
+    if (ssc.sscGeneral.sscAPSRKP_Support == true) then
+        (
+            let rid_type = (ssc.sscConfigSet.sscAPSRKP.sscE0B4_RIDType == "RID_0x055A_MCU" ? 0 : 1.shiftLeftOperand(4)): // RID Type is at bit #5
+                (rid_type + ssc.sscConfigSet.sscAPSRKP.sscE0B4_FSKARecords) // num of records fills the first 4 bits
+        )
+    else
+    	0
+;
+
+// Returns True if the DID_SBAT is configured in Dcm
+Boolean Ssc_DID_SBAT_IsConfigured(Ssc ssc):
+    ssc.sscConfigSet.sscSBAT.did_SBAT_Reference != null
+;
+
+// Returns the short name of the configured DID_SBAT data type in the Dcm
+String Ssc_DID_SBAT_Data_ShortName(Ssc ssc):
+    if Ssc_DID_SBAT_IsConfigured(ssc) then (
+        ssc.sscConfigSet.sscSBAT.did_SBAT_Reference
+        .dcmDspDidSignal.dcmDspDidDataRef.shortName.first()
+    )
+;
+
+Boolean Ssc_DID_SBAT_ConditionCheckUsed(Ssc ssc):
+    isConditionCheckReadFncUsed(ssc.sscConfigSet.sscSBAT.did_SBAT_Reference.dcmDspDidSignal.dcmDspDidDataRef.get(0))
+;
+
+String Ssc_SBAT_SigJob_ShortName(Ssc ssc):
+    ssc.sscConfigSet.sscSBAT.sscSBATSignatureValidationJobRef.csmJobPrimitiveRef.shortName
+;
+
+
+// Return the ref linked to sscNvmSBATBlockRef
+String Ssc_SBAT_NvMRef(Ssc ssc):
+    if(ssc.sscConfigSet.sscSBAT != null) then
+    (
+        ssc.sscConfigSet.sscSBAT.sscNvmSBATBlockRef
+    )
+    else
+    (
+        null
+    )
+;
+
+// Return the name of the NvM buffer configured
+String Ssc_SBAT_nvMRamBlockDataAddress(Ssc ssc):
+    if(ssc.sscConfigSet.sscSBAT != null && ssc.sscConfigSet.sscSBAT.sscNvmSBATBlockRef != null) then
+    (
+        ssc.sscConfigSet.sscSBAT.sscNvmSBATBlockRef.nvMRamBlockDataAddress
+    )
+    else
+    (
+        null
+    )
+;
+
+// Return the name of the NvM buffer configured
+String Ssc_SBATKeyNBID_nvMRamBlockDataAddress(Ssc ssc):
+    if(ssc.sscConfigSet.sscSBAT != null && ssc.sscConfigSet.sscSBAT.sscNvmKeyNBIDBlockRef != null) then
+    (
+        ssc.sscConfigSet.sscSBAT.sscNvmKeyNBIDBlockRef.nvMRamBlockDataAddress
+    )
+    else
+    (
+        null
+    )
+;
+
+// Return the name of the NvM buffer configured
+String Ssc_SBATAppNBID_nvMRamBlockDataAddress(Ssc ssc):
+    if(ssc.sscConfigSet.sscSBAT != null && ssc.sscConfigSet.sscSBAT.sscNvmAppNBIDBlockRef != null) then
+    (
+        ssc.sscConfigSet.sscSBAT.sscNvmAppNBIDBlockRef.nvMRamBlockDataAddress
+    )
+    else
+    (
+        null
+    )
+;
+
+// Returns True if the DID_F0F4 is condfigured in DCM
+Boolean Ssc_DID_F0F4_IsConfigured_InDCM(Ssc ssc):
+    ssc.eRootContainer.dcm.dcmConfigSet.dcmDsp.dcmDspDid.exists(e|e.dcmDspDidIdentifier == 61684) == true
+;
+
+// Returns True if the DID_E0B5 is condfigured in DCM
+Boolean Ssc_DID_E0B5_IsConfigured_InDCM(Ssc ssc):
+    ssc.eRootContainer.dcm.dcmConfigSet.dcmDsp.dcmDspDid.exists(e|e.dcmDspDidIdentifier == 57525) == true
+;
+
+// Returns True if the DID_F0F4 is linked to the Did_SBAT_Reference
+Boolean Ssc_DID_F0F4_IsReferenced(Ssc ssc):
+    ssc.sscConfigSet.sscSBAT.did_SBAT_Reference != null && ssc.sscConfigSet.sscSBAT.did_SBAT_Reference.dcmDspDidIdentifier == 61684
+;
+
+// Returns True if the DID_E0B5 is linked to the Did_SBAT_Reference
+Boolean Ssc_DID_E0B5_IsReferenced(Ssc ssc):
+     ssc.sscConfigSet.sscSBAT.did_SBAT_Reference != null && ssc.sscConfigSet.sscSBAT.did_SBAT_Reference.dcmDspDidIdentifier == 57525
+;
+
+/* Returns TRUE if the DID can Read data */
+Boolean isDIDValid(DcmDspDid did):
+  	did.dcmDspDidIdentifier != 61684
+;
+
+/* Return TRUE if the sscSBATAsciiPartNumberPresent is enabled */
+Boolean isSscSBATAsciiPartNumberPresentSupport(Ssc ssc):
+    ssc.sscConfigSet.sscSBAT.sscSBATAsciiPartNumberPresent
+;
+
+/* Return the sscSBATNumProtectedCalPartitions value */
+Integer GetSscSBATNumProtectedCalPartitionsValue(Ssc ssc):
+    ssc.sscConfigSet.sscSBAT.sscSBATNumProtectedCalPartitions.toInteger()
+;
+
+/* Return the sscSBATNumApplicationRegions value */
+Integer GetSscSBATNumApplicationRegionsValue(Ssc ssc):
+    ssc.sscConfigSet.sscSBAT.sscSBATNumApplicationRegions.toInteger()
+;
+
+/* Return the sscSBATNumCalibrationRegions value */
+Integer GetSscSBATNumCalibrationRegionsValue(Ssc ssc):
+	ssc.sscConfigSet.sscSBAT.sscSBATNumCalibrationRegions.toInteger()
+;
+
+/* Return TRUE if the sscSBATNumCalibrationRegions is not nulls */
+Boolean isSscSBATNumCalibrationRegionsConfig(Ssc ssc):
+    ssc.sscConfigSet.sscSBAT.sscSBATNumCalibrationRegions != null
+;
+/* Return TRUE if the dcmDspDataUsePort for SBAT DID is USE_DATA_ASYNCH_CLIENT_SERVER */
+Boolean isSscSBATDcmDspDataUsePortASYNCH(Ssc ssc):
+    ssc.sscConfigSet.sscSBAT.did_SBAT_Reference.dcmDspDidSignal.first().dcmDspDidDataRef.dcmDspDataUsePort == "USE_DATA_ASYNCH_CLIENT_SERVER"
+;
+
+/* Returns TRUE if the DID has a valid DcmDspDidRead container */
+Boolean hasDcmDspDidRead(DcmDspDid did):
+    ((did.dcmDspDidInfoRef != null) && (did.dcmDspDidInfoRef.dcmDspDidRead != null))
+;
+
+// Returns the short name of the key associated to the SBAT Signature Validation
+String Ssc_SBAT_SigKey_ShortName(Ssc ssc):
+    ssc.sscConfigSet.sscSBAT.sscSBATSignatureValidationJobRef.csmJobKeyRef.shortName
+;
+
+/* Returns the DataType Name associated with DCM RID 200 */
+String Ssc_GetRID200DataTypeName(Ssc ssc):
+    "Dcm_StartDataOut_" + ssc.sscConfigSet.sscDcmReferences.routineService_200_Reference.shortName + "_" +
+    ssc.sscConfigSet.sscDcmReferences.routineService_200_Reference.dcmDspStartRoutine.dcmDspStartRoutineOut.dcmDspStartRoutineOutSignal.get(0).shortName +
+    "Type"
+;
+
+/* Return TRUE if GHSM conditions are satisfied */
+Boolean isGHSMSupported(Ssc ssc):
+   // GHSM is required when SBAT V1orV2 is enabled and Secure Boot is supported
+    (isSscSBATV1orV2Support(ssc.sscGeneral) && isSscSecureBootSupport(ssc.sscConfigSet)) || isRID03D9Supported(ssc)
+;
+
+
+/* DID E010 */
+/* Check if the DID 0xE010 is configured, since it is optional */
+Boolean isDIDE010Configured(Ssc ssc):
+	(ssc.sscConfigSet.sscDcmReferences != null && ssc.sscConfigSet.sscDcmReferences.did_E010_Reference != null) ? true : false
+;
+
+/* Check if  DcmDspDataConditionCheckReadFncUsed is true for the DID 0xE010 */
+Boolean hasDIDE010CheckReadFuncConfigured(Ssc ssc):
+	if (isDIDE010Configured(ssc) &&
+	ssc.sscConfigSet.sscDcmReferences.did_E010_Reference.dcmDspDidSignal.first().dcmDspDidDataRef.dcmDspDataConditionCheckReadFncUsed == true ) then
+	 true
+	else
+	 false
+;
+
+/* Check if  DcmDspDataUsePort is ASYNC or SYNC for the DID 0xE010 */
+Boolean isDIDE010UsePortAsync(Ssc ssc):
+	if (isDIDE010Configured(ssc) &&
+	ssc.sscConfigSet.sscDcmReferences.did_E010_Reference.dcmDspDidSignal.first().dcmDspDidDataRef.dcmDspDataUsePort == "USE_DATA_ASYNCH_CLIENT_SERVER" ) then
+	 true
+	else
+	 false
+;
+
+/* Returns TRUE if RID 0x03D9 (Peripheral Multiple Key Provisioning) is configured in Dcm */
+Boolean isRID03D9Supported(Ssc ssc):
+    ssc.sscConfigSet.sscDcmReferences.routineService_3D9_Reference != null
+;
+
+/* Check if the VehicleRegion signal is configured as a ComGroupSignal */
+Boolean Ssc_IsVehicleRegionGroupSignal(SscConfigSet config):
+	config.sscAPSRKP != null &&
+	config.sscAPSRKP.sscVehicleRegionMessage != null &&
+	config.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef != null &&
+	config.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef.metaType.toString().contains("ComGroupSignal")
+;
+
+/* Check if the VehicleRegion signal is service-based with UINT8_N signal type */
+Boolean Ssc_IsVehicleRegionServiceBased(SscConfigSet config):
+	config.sscAPSRKP != null &&
+	config.sscAPSRKP.sscVehicleRegionMessage != null &&
+	config.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef != null &&
+	config.sscAPSRKP.sscVehicleRegionMessage.ssc_ServiceBased_VehicleRegion_Ref != null &&
+	config.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef.comSignalType == "UINT8_N"
+;
+
+/* Extract the element name from an implementation data type path (returns the last segment after splitting by '/') */
+String Ssc_GetImplementationDataTypeElementName(String path):
+	path.toString().split("/").last()
+;
+
+/* Extract the implementation data type path by removing the element name from the full path */
+String Ssc_GetImplementationDataTypePath(String path):
+	path.toString().replaceAll("/"+Ssc_GetImplementationDataTypeElementName(path),"")
+;
+
+/* Get the implementation data type name from a path (returns the last segment of the path without the element name) */
+String Ssc_GetImplementationDataTypeName(String path):
+	Ssc_GetImplementationDataTypePath(path).split("/").last()
+;
+
+/* Obtain the unique signal lengths for UINT8_N type signals that are not present as Base Type */
+List[Integer] Ssc_SignalLengthList(List[ComGroupSignal] signals):
+	let SigLenList= signals.select(e|e.comSignalType == "UINT8_N").comSignalLength :
+	SigLenList.toSet()
+;
+
+/* Collect all unique UINT8_N signal lengths for VehicleRegion (only for group signals that are not service-based) */
+List[Integer] Ssc_CollectAllUint8NLengths(SscConfigSet config):
+	let vehicleRegionLengths = (Ssc_IsVehicleRegionGroupSignal(config) && 
+	                  !Ssc_IsVehicleRegionServiceBased(config)) ? 
+	                  Ssc_SignalLengthList(config.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef.parent.comGroupSignal) : 
+	                  {}:
+	vehicleRegionLengths.toSet()
+;
+
+/* Check E2E (End-to-End) configuration for VehicleRegion signal by verifying if the signal is mapped in the E2E transformer (handles both group signals and individual signals) */
+Boolean Ssc_IsE2EConfigured(SscConfigSet config):
+	let e2exf = config.eRootContainer.xfrm.select(e | e.shortName.toLowerCase() == "e2exf"):
+		if e2exf != null && config.sscAPSRKP != null && config.sscAPSRKP.sscVehicleRegionMessage != null then (
+			let signalRef = config.sscAPSRKP.sscVehicleRegionMessage.ssc_VehicleRegion_SignalRef:
+			let isGroupSignal = config.Ssc_IsVehicleRegionGroupSignal():
+			if signalRef != null then (
+				if isGroupSignal then (
+					e2exf.xfrmImplementationMapping.xfrmSignal
+					.xfrmSignalChoice.select(e | e.xfrmISignalGroupRefChoice != null)
+					.xfrmISignalGroupRefChoice.xfrmISignalGroupRef
+					.exists(e | signalRef.eContainer.shortName.contains(e.split("/").last()))
+				)
+			else (
+					e2exf.xfrmImplementationMapping.xfrmSignal
+					.xfrmSignalChoice.select(e | e.xfrmISignalRefChoice != null)
+					.xfrmISignalRefChoice.xfrmISignalRef
+					.exists(e | signalRef.shortName.contains(e.split("/").last()))
+				)
+			)
+			else
+				false
+		)
+		else
+			false
+;

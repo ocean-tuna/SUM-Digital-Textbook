@@ -1,0 +1,56 @@
+\chapter{RID 0x0614: Back office Security Counter}
+\label{BOSC}
+
+The Back Office Security Counter is used as support for the SBAT v2. This RID is shared between SUM\_SSC and the Bootloader implementation. 
+The goal of RID 0x0614 is at the scope of SUM\_SSC:
+
+
+\begin{enumerate}
+	\item Receive a new value of Back Office Security Counter and its MAC;
+	\item Evaluate if the provided value if fresher of the stored one in shared memory;
+	\item If the received value is verified against the received MAC and fresher than the stored one, update the shared memory where the counter value is stored;
+\end{enumerate}
+
+
+
+To enable the port interfaces needed for updating the Back office Security Counter and its Flag, please consider the following:
+
+
+
+\begin{itemize}
+\item \textit{SscSBAT/SscSBATTypeSupported} is set to SBAT\_V2.
+\item Reference to the RID definition in Dcm (refer to image \ref{fig:rid_0614_ref})
+\item NVM block configuration for 0x0614 must be referenced with the configured parameter \textit{SscGeneral/SscNvmBOCValidFlagBlockRef }
+\item NVM block configuration for 0x0614 must be referenced with the configured parameter \textit{SscGeneral/SscNvmSBIBOCntrBlockRef }
+\item The previous listed NvM blocks are shared with the Boot Loader. Make sure SSC and Boot loader point to the same NvM blocks by configuring properly the references at SSC and Boot Loader sides.    
+\item Csm job needed to compute the hash must be referenced using the configured parameter \textit{SscConfigSet/SscCsmReferences/SscMacGenerateUnlockKeyJobRef}
+\item Csm job needed to compute the MAC using the RAM\_KEY must be referenced using the configured parameter \textit{SscConfigSet/SscCsmReferences/SscMacGenerateRamKeyJobRef}
+\item Connect all the ports related to this feature to NvM and Dcm (refer to image \ref{fig:boot_ref}
+\item Connect all the ports related to mac generation with RAM\_KEY, \newline KeyManagement (RAM\_KEY) and RbSheLoadPlainKey to Csm
+\end{itemize}
+
+
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.5]{images/Ssc_ref_rid_0614.png}
+	\caption{Reference to RID 0x0614 configuration in Dcm.}
+	\label{fig:rid_0614_ref}
+\end{figure}
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.5]{images/bootloader_references.png}
+	\caption{Reference to RID 0x0614 configuration in Dcm.}
+	\label{fig:boot_ref}
+\end{figure}
+
+\newpage
+The RID can return as Routine Status Record the following values :  
+\begin{itemize}
+	\item 0x00: Back Office Security Counter updated successfully (no error)
+	\item 0x01: Back Office Security Counter less than stored value
+	\item 0x02: MAC of Record Verification Failed
+	\item 0x13: Non-volatile Memory Error
+	\item 0xFE: Undefined Error. Status record returned as well in case of the occurrence of a SECP error different from MAC verification failure.
+\end{itemize}

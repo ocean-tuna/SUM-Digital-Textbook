@@ -1,0 +1,275 @@
+\chapter{Building Block View (Static View)}
+
+\section{Overview}
+
+The SUM\_SSC module essentially provides four distinct functionalities: 
+\begin{itemize}
+\item	Transmit message processing
+\item	Receive message processing
+\item	ECU Unlock request processing
+\item	Key Provisioning request processing
+\end{itemize}
+Each of these essentially operate as separate processes in the SSC module. For example, there is no relationship between transmit processing and receive processing other than the general mode of the SSC module.
+
+However, between the ECU Unlock/Key Provisioning and TX/RX message processing, the use of the Csm Mac Generate and Mac Verification services must be coordinated. For this reason the SUM\_SSC shall implement exclusive areas to ensure serialized access to these functions. The list of exclusive areas implemented is described in Section~\ref{sec:exclusiveareas}.
+
+The SUM\_SSC has these main entry points (runnables):
+\begin{itemize}
+\item	Initialization Runnable
+\item	Periodic Runnable (Main) to process the state and startup/shutdown behavior of SSC
+\item	Periodic or Triggered Runnables for each transmit message
+\item	Event based Runnables for each receive message
+\end{itemize}
+In addition, the EcuUnlock and Key Provisioning are invoked as servers using operation invoked events.
+
+All these runnable are described in more detail in Section~\ref{ch:dynamicview}.
+
+\section{Configuration of Callbacks and Data Structures}\label{sec:configurationcallbacksstructures}
+The template file Ssc_User_Configuration.c included with the SUM_SSC is intended to be completed by the user in order to specify certain necessary data structures and callback functions that the SUM_SSC cannot achieve by itself.
+
+\subsection{Message Authentication Calibration Table}
+
+\RequirementTag{SDD_SSC}{438}
+
+The MACT is a table describing all protected messages handled by the ECU.
+
+The table contains n Message Data Entries in the following format:
+
+{\begin{tabular}{|C{.17\textwidth}|C{.14\textwidth}|C{.14\textwidth}|C{.11\textwidth}|C{.14\textwidth}|C{.29\textwidth}|}
+\hline
+\multicolumn{5}{|c|}{\cellcolor{ETASlightgray}}& \cellcolor{ETASlightgray} \textbf{2B}\\
+\hline
+\multicolumn{5}{|c|}{}& \textit{n} of Message Data entries\\
+\hline
+\cellcolor{ETASlightgray} \textbf{5 B} & \cellcolor{ETASlightgray} \textbf{1 B} & \cellcolor{ETASlightgray} \textbf{1 B} & \cellcolor{ETASlightgray} \textbf{5 B} & \cellcolor{ETASlightgray} \textbf{1 B} & \cellcolor{ETASlightgray} \textbf{1 B + m*10 B}\\
+\hline
+Authenticated Message ID 1 & Freshness Counter Tx Length 1 & MAC Tx Length 1 & Counter Sync Message ID 1 & KeySlot Security Flags (F_ID) 1 & VariableFields Collection 1(see table below)\\
+\hline
+\cellcolor{ETASlightgray} \textbf{5 B} & \cellcolor{ETASlightgray} \textbf{1 B} & \cellcolor{ETASlightgray} \textbf{1 B} & \cellcolor{ETASlightgray} \textbf{5 B} & \cellcolor{ETASlightgray} \textbf{1 B} & \cellcolor{ETASlightgray} \textbf{1 B + m*10 B}\\
+\hline
+\dots & \dots & \dots & \dots & \dots & \dots \\
+\hline
+\cellcolor{ETASlightgray} \textbf{5 B} & \cellcolor{ETASlightgray} \textbf{1 B} & \cellcolor{ETASlightgray} \textbf{1 B} & \cellcolor{ETASlightgray} \textbf{5 B} & \cellcolor{ETASlightgray} \textbf{1 B} & \cellcolor{ETASlightgray} \textbf{1 B + m*10 B}\\
+\hline
+Authenticated Message ID n & Freshness Counter Tx Length n & MAC Tx Length n & Counter Sync Message ID n & KeySlot Security Flags (F_ID) n & VariableFields Collection n(see table below)\\
+\hline
+\end{tabular}}
+
+The table below shows the structure of the VariableFieldsCollection 
+
+\input{generated/tables/MACT2.tex}
+
+where the VariableFields is an array structured as follows:
+
+\input{generated/tables/MACT3.tex} 
+
+The MACT is defined in SSC code with a constant structure as follows:
+
+\textbf{\code{const MACTType Ssc_Message_Configuration_Table}}
+
+The data type implementation is compliant with \textbf{[R3]}; it contains all parameters shown in the above table. As allowed in \textbf{[R3]}, the Tx Module Name field is replaced by a pointer to the calibration parameter enabling or disabling the associated Message Data Entry.
+
+The MACT data structure will be read at initialization to get the configuration data related to each protected message.
+
+{\Satisfies{SRS_SSC 625}}
+
+\subsection{Calibration Bypass Table (MAC_MSG_CAL)}
+The MAC_MSG_CAL table shall be defined with a constant structure as follows:
+
+\textbf{\code{const MAC_MSG_CAL_Table_Type MAC_MSG_CAL}}.
+
+The data type implementation is compliant with \textbf{[R3]}.
+
+\subsection{ErrorHook Function: Ssc_ErrorHook}
+The Ssc_ErrorHook function will be called whenever the SSC encounters an error it can’t resolve by itself. The purpose of the ErrorHook is to allow the application to take necessary action for that particular error. The function declaration is the following:
+
+\textbf{\code{void Ssc_ErrorHook(uint32 errorcode, uint32 data)}}
+
+A simple skeleton of the function is provided and intended to be completed by the user. Fatal errors will have the “ERR_SSC_FATAL_ERROR_BIT” bit set in the errorcode parameter. 
+
+The application code should not return from Ssc_ErrorHook when a fatal error occurs.
+
+\subsection{External Time Delay Function: Ssc_external_time_delay}
+When accessing CSM services, if the CSM returns CSM_E_BUSY, the SSC will retry the service.  
+However, to prevent the SSC from retrying the service at a fast rate, the Ssc\_external\_time\_delay callback function is used to throttle the requests to a “reasonable” rate:
+
+\textbf{\code{void Ssc_external_time_delay(uint32 microseconds)}}.
+
+The parameter passed to the function is the delay time in microseconds the SSC is requesting to wait. It’s recommended that the user code allow other tasks to execute if this wait time is too large, therefore this function shall be re-entrant. 
+
+NOTE: the parameter passed to this function comes directly from the SSC\_MacGen\_Verify\_Retry\_Delay parameter configured in the SscGeneral container.
+
+\subsection{Memory Mapping Sections}
+\label{sec:Memory}
+SUM\_SSC defines several memory mapping sections in the memory mapping header file SUM\_SSC\_M emMap.h. 
+SUM\_SSC uses the following memory mapping sections for supporting memory protection of some specific global/static variables, especially those passed by reference to the HSM:
+\begin{itemize}
+\item \textbf{SEC\_RAM\_VAR} for the variables to be stored in Secure RAM according to GM specifications (e.g., Authoritative/Active Counters, SBI Unlock Flag, Session Key, etc.). SSC uses the Ram Guards (if correctly configured in the SscGeneral container) when modifying the variables placed in this section;
+\item \textbf{SEC\_CSM\_HSM\_VAR} for the variables passed to the HSM that are written by the HSM. These variables are assumed to be stored in a protected memory area shared with the HSM, indeed SSC uses the Ram Guards (if correctly configured in the SscGeneral container) when modifying the variables placed in this section;
+\item \textbf{UNSEC\_CSM\_HSM\_VAR} for the variables passed to the HSM that are only read by the HSM.
+\item \textbf{SEC\_APSRKP\_VAR} for variables that are dependent on APSRKP.
+\end{itemize}
+The memory sections, mentioned above and defined in the SWCD arxml file, are present in the \code{SUM_SSC_IVNA_MemMap.h} header file which must be generated via the MemMapGen generator.
+
+\subsection{Calibration parameters}
+\label{sec:CalibrationParameters}
+SUM\_SSC manages the following calibration parameters
+
+\RequirementTag{SDD_SSC}{401}
+
+\CalibrationParameterModified{SUM_SSC_DTC19A354_Test_Freq}
+{Frequency value in milliseconds to perform the DTC19A3_54 test}
+{Value obtained from SscGeneral/SscDtc19A354TestFreqInit}
+{uint16}
+{50..1000}
+
+\Satisfies{SRS_SSC 584}
+
+\RequirementTag{SDD_SSC}{417}
+
+\CalibrationParameterModified{SSC_MFG_KeyProvisionTime}
+{This parameter defines the value of the time (seconds) allotted to complete key provisioning in a Vehicle.}
+{Value obtained from SscGeneral/SscMFG\_KeyProvisionTimeInit}
+{uint32}
+{5..255}
+
+\Satisfies{SRS_SSC 525}
+
+\RequirementTag{SDD_SSC}{408}
+
+\CalibrationParameterModified{SSC_DIAG_TimeOverhead}
+{This parameter defines the value of the time (milliseconds) allotted for diagnostics protocol overhead to send M1/M2/M3 values to ECU(s) security peripheral.}
+{Value obtained from SscGeneral/SscDIAG\_TimeOverheadInit}
+{uint32}
+{1000..15000}
+
+\Satisfies{SRS_SSC 525}
+
+\RequirementTag{SDD_SSC}{423}
+
+\CalibrationParameterModified{SSC_CntSyncMsg_TxDelay}
+{This parameter defines the delay (Time Duration in milliseconds) applied from the time of the PN activation detection after which SUM_SSC shall transmit Counter Sync Messages mapped to PN.}
+{Value obtained from SscGeneral/ SscCntSyncMsgTxDelayInit}
+{Uint16}
+{0..500}
+
+\Satisfies{SRS_SSC 149}
+
+\RequirementTag{SDD_SSC}{424}
+
+\CalibrationParameterModified{SSC_CntSyncMsg_PNStartUP_Tx_Rate}
+{This parameter defines the rate (Time Duration in milliseconds) at which SUM\_SSC shall transmit Counter Sync Messages mapped to a PN, upon detecting PN just became active.}
+{Value obtained from SscGeneral/ SscCntSyncMsgPNStartUPTxRateInit}
+{Uint16}
+{50..150}
+
+\Satisfies{SRS_SSC 149}
+
+\RequirementTag{SDD_SSC}{425}
+
+\CalibrationParameterModified{SSC_CntSyncMsg_PNStartUP_Tx_Rate_End}
+{This parameter defines the time Duration in milliseconds until when SUM\_SSC shall transmit Counter Sync Messages mapped to a PN, upon detecting PN just became active.}
+{Value obtained from SscGeneral/ SscCntSyncMsgPNStartUPTxRateEndInit}
+{Uint16}
+{100..1000}
+
+\Satisfies{SRS_SSC 149}
+
+\RequirementTag{SDD_SSC}{600}
+
+\CalibrationParameterModified{SscImproperShutdownIncrement}
+{This parameter defines improper shutdown increment to indicate the increment value to be applied to the Authoritative Counters following an
+unsuccessful shutdown}
+{Value obtained from SscGeneral/SscImproperShutdownIncrement}
+{uint32}
+{0..4294967295}
+
+\Satisfies{SRS_SSC 1176} \Satisfies{SRS_SSC 1177} \Satisfies{SRS_SSC 1178}
+
+\RequirementTag{SDD_SSC}{604}
+
+\CalibrationParameterModified{SUM_SSC_HSM_MonitorTmr}
+{This parameter defines the timeout value in milliseconds for HSM monitor timer operations. It is used to monitor HSM operations and detect timeouts during security peripheral communications.}
+{Value obtained from SscGeneral/SUM\_SSC\_HSM\_MonitorTmr}
+{uint16}
+{1..1000}
+
+\Satisfies{SRS_SSC 1197}
+
+\RequirementTag{SDD_SSC}{607}
+
+\CalibrationParameterModified{SSC_BULK_ENABLE_RETRY_VALUE}
+{This parameter defines the number of retry attempts for enabling bulk SHE key load operation during RID 0x03D9 processing.}
+{Value obtained from SscGeneral/sSC_BulkKeyLoadEnableRetry- Cnt}
+{uint8}
+{1..255}
+
+\Satisfies{SRS_SSC 1197} \Satisfies{SRS_SSC 1198}
+
+\RequirementTag{SDD_SSC}{606}
+
+\CalibrationParameterModified{SSC_BULK_DISABLE_RETRY_VALUE}
+{This parameter defines the number of retry attempts for disabling bulk SHE key load operation during RID 0x03D9 finalization.}
+{Value obtained from SscGeneral/sSC_BulkKeyLoadDisableRetry- Cnt}
+{uint8}
+{1..255}
+
+\Satisfies{SRS_SSC 1198} \Satisfies{SRS_SSC 1196}
+
+\RequirementTag{SDD_SSC}{610}
+
+\CalibrationParameterModified{SSC_UPD_SYS_IMAGE_RETRY_VALUE}
+{This parameter defines the number of retry attempts for the HSM system image update operation during bulk SHE finalization.}
+{Value obtained from SscGeneral/sSC_UpdSysImageRetryCnt}
+{uint8}
+{1..255}
+
+\Satisfies{SRS_SSC 1197}
+
+\RequirementTag{SDD_SSC}{603}
+
+\CalibrationParameterModified{SSC_RegionInfoRetryCnt}
+{This parameter defines the maximum number of retry attempts for GhsmCdd_OP_SetRegionInfo on retryable SP states.}
+{Value obtained from SscGeneral/SSC_RegionInfoRetryCnt}
+{uint8}
+{0..255}
+
+\Satisfies{SRS_SSC 1196}
+
+\section{Software Composition}\label{sec:swcomposition}
+The SUM\_SSC contains a number of somewhat related functionalities and many interfaces to other modules. Therefore, one of the primary drivers of the architecture is to separate the parts that interface with other modules to the parts that are core logic. Moreover, due to the configurability required by the SUM_SSC module, the implementation consists of static source code and generated source and SWCD files. The SW modules of the SUM_SSC are the following:
+
+
+\input{generated/tables/source_files.tex}
+
+\section{Module Configuration and Generated Source Files}\label{sec:moduleconfig}
+
+As shown above, the SUM_SSC module has both “static” source code as well as generated source code. In general, there are two (2) major configurations of the SUM_SSC module:
+
+\begin{itemize}
+\item \textbf{Synchronous Mode}: In general, if the SscAsyncMacGeneration and SscAsyncMacVerification parameters are set to false, the SSC will process the MAC generation and MAC verification in the synchronous mode.
+\item \textbf{CAL Only Mode}: If the parameter IntgrtedSecrtyPeriphrlKeyStrgPresent is set to FALSE, then the SSC is essentially only interested in the ECU Unlock capability. There should be NO protected message configurations in this case.
+\end{itemize}
+
+The table below describes which source files are relevant for each mode:
+
+\input{generated/tables/source_files_2.tex}
+
+\section{Inter-Runnable Variables}
+The SUM\_SSC Internal Behavior includes the following Explicit Inter-Runnable Variables that are required for synchronizing the various runnables on the same set of data.
+
+\input{generated/tables/interrunablevariables.tex}
+
+\section{Exclusive Areas}\label{sec:exclusiveareas}
+The SUM\_SSC Internal Behavior includes the following exclusive areas:
+
+\input{generated/tables/exclusiveareas.tex}
+
+The EA_Ssc_MacGen, EA_Ssc_MacVer and EA_Ssc_HashCalc areas are used to ensure serialization of multiple pending MAC Generate, MAC Verification and Hash Calculation requests, respectively.
+This is due to the streaming design of the Csm. These exclusive areas can be configured per the overall system to fit the design of the ECU. 
+It is recommended that for EA_Ssc_MacGen, EA_Ssc_MacVer and EA_Ssc_HashCalc, the RTE is configured to use OS resources to achieve these exclusive areas.  
+The reason for this is that MacGen/Verify and Hash Calculation can take a relatively long time to complete.
+
+The EA_Ssc_RxCounter and EA_Ssc_TxCounter are used to ensure that the 64 bit authoritative and active counters can be accessed from various runnables, include COM Ipdus. 
+It is recommended that for both of these exclusive areas, blocking OS interrupts is the method chosen. 
+The reason is that these exclusive areas are only trying to create very short critical sections, and using OS Resources for this would be too high an overhead.

@@ -1,0 +1,18 @@
+@startuml
+start
+:Retrieve Subject Name;
+:Retrieve Subject Name from Boot Info Block;
+if (Names Match?) then (Yes)
+  :Retrieve DSA from Signer Info and Boot Block;
+  if (DSA is Valid?) then (Yes)
+    :Retrieve Key-NBID from Signer Info;
+    :Read Key-NBID from NvM Block;
+    if (Key-NBID Valid?) then (Yes)
+      :Fetch Root Public Key;
+      :Validate Root Signature;
+    endif
+  endif
+endif
+:Return ret;
+stop
+@enduml

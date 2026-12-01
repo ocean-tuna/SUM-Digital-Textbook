@@ -1,0 +1,260 @@
+\chapter{Module Configurations}
+The user must make two major configuration steps. One is configuring the SSC based on the SSC ParamDef file, another is to implement the necessary callbacks defined in SSC\_User\_Configuration.c. Details of both are described in this section.
+
+\section{Configuration in ISOLAR-AB}
+\label{Section:ConfigurationInISOLAR}
+The SSC provides a ParamDef file containing the following configuration parameters. Many are specified by the GM GB8002 specification. This section will describe these parameters and their meaning.
+The SSC ParamDef has the following containers, each of which is described in the tables below.
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.45]{images/sscParamDef.jpg}
+	\caption{Diagram SSC ParamDef containers}
+	\label{fig:paramdef}
+\end{figure}
+
+\subsection{SscConfigSet/SscChannel - Communication Channel Configuration}
+Multiple SscChannel containers can be created, one for each Communication Channel in the system. When SUM\_SSC processes a request for RIDs 0x200, 0x204, 0x205, 0x272, or 0x3D9, it will check the status of the configured Communication Channel(s). If normal communication on all channels is disabled, the request will be processed, otherwise rejected.
+
+\input{generated/tables/configsetChannel.tex}
+
+\subsection{SscConfigSet/SscCsmReferences - References to Csm Jobs}
+\label{subsection:sscCsmReferences}
+This container includes the references to the Csm Jobs required by SSC functionalities. By providing a reference, the SSC can create the correct ports based on the interfaces the Csm module will create.
+
+\input{generated/tables/configSetCsm.tex}
+
+\subsection{SscConfigSet/SscKeySlotCsmKeyMapping - Mappings between GM Key Slot Numbers and CSM Keys}
+\label{subsection:sscKeySlotCsmKeyMapping}
+This container defines mappings between GM Key Slot Numbers and the underlying CSM Keys that should be used to store informations for the key referenced by the slot number.
+For each Key Slot Number that the application needs to use, an entry should be defined inside this container to let the SSC know how to link Key Slot Numbers to CSM Keys.
+
+\input{generated/tables/configSetKeySlotIdMapping.tex}
+
+\textbf{Note: In SscKeySlotCsmKeyMapping container, user MUST to ensure the configuration for RAM Key, UNLOCK Key, MASTER Key and all General Keys which are based on parameter SscGeneral/SscNumberOfKeySlotsSupported. If the ECU is not using all the key slots there will be port unconnected}.
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.6]{images/SscKeySlotCsmKeyMapping.png}
+	\caption{Mapping Key Slot Numbers and Csm Keys in SUM\_SSC}
+	\label{fig:paramdef}
+\end{figure}
+
+\subsection{SscConfigSet/SscPN - Partial Network Configuration}
+Multiple SscPN containers can be created, one for each Partial Network in the system. For each PN, you can provide a reference to the related transmit messages and transmit counter sync messages. When the Ssc processes a given transmit message, it will check all Partial Networks the transmit message it is a part of. If ANY related Partial Network is active the message will be processed, otherwise ignored.
+
+\input{generated/tables/configsetPN.tex}
+\noindent
+\textbf{NOTE: If the MACT includes more than one entry for the same authentication ID associated to different PNs, add the SscMessageRef to all related PNs.}
+
+\noindent
+\textbf{Note:} SscPN configuration is required \textbf{only for CAN messages} (AuthenticationId range \texttt{0x0100000000}--\texttt{0x01FFFFFFFF}). Non-discoverable SOME/IP and Ethernet-only messages (AuthenticationId range \texttt{0x0400000000}--\texttt{0x04FFFFFFFF}) do \textbf{not} participate in Partial Network management and must \textbf{not} be expected to have an SscPN entry. If such messages are referenced within an SscPN, they are silently excluded from all PN functions at generation time.
+
+\subsection{SscConfigSet/SscMessage - Message Configuration}
+\label{subsection:SscMessageConfig}
+
+This container contains the configurations for every message the SSC needs to process. 
+Create one SscMessage container for each:
+
+\begin{itemize}
+	\item MACT entry with unique authentication ID;
+\end{itemize}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[scale=0.5]{images/AuthenticationId_Config.png}
+	\caption{Authentication ID Configuration in SUM\_SSC}
+	\label{fig:paramdef}
+\end{figure}
+
+\textbf{Note:} The AuthenticationId shall be encoded in \textbf{Big Endian} byte order so that consistency with SecOC module.
+
+The sub-containers shall be used for:
+\begin{itemize}
+	\item SscMessageInfos - providing specific parameters for the secured message \\ (refer to section 3.1.4.1). If the MACT includes more than one entry for the same authentication ID, create more than one SscMessageInfos for specifying the related parameters of each entry.
+    \item SscCounterSyncMsg - providing the required information related to the counter sync message associated ONLY to message entries not including the full 64 bits freshness counter in the payload (refer to section 3.1.4.2). 
+\end{itemize}
+ 
+
+\input{generated/tables/configSetMsg.tex}
+\noindent
+\textbf{NOTE: The SSC assumes that all the protected messages configured have a unique Message ID and a unique IPDU referenced (SecOCRef) regardless of the used communication channel(s).}
+
+\subsubsection{SscConfigSet/SscMessage/SscMessageInfos – Message Configuration\\(Variable parameters)}
+\label{subsec:SscMsgConfigVar}
+This sub-container contains the configurations related to the message data information than could vary for each message (Variable parameters).
+
+\input{generated/tables/configSetMsgInfo.tex}
+
+\subsubsection{SscConfigSet/SscMessage/SscCounterSyncMsg - Counter Sync Message Configuration}
+\label{subsection:SscCounterSyncConf}
+
+This container contains the counter information for every Counter Sync message in the system.  Create one container for each Counter Sync message. 
+\\
+Based on the Counter Sync Message Com Ipdu configuration, 
+SSC will generate the associated Callouts and Callbacks. Please refer to section \ref{Section:EmIPduCallouts} for further details.
+\\ \\
+\textbf{The Counter Sync message shall be configured ONLY for secured messages including the truncated freshness value within its payload.} 
+
+\input{generated/tables/configSetCounter.tex}
+
+\textbf{NOTE: The SSC currently assumes that every Counter Sync message has a unique Message ID and is referenced by only one protected message configured in parent SscMessage container.}
+
+\subsection{SscConfigSet/SscMemoryRange - Memory Range Configuration}
+This container includes the memory range information necessary to support the ReadMemorySecurity requirements. The configuration of this container is optional: if your system supports the ReadMemoryByAddress (0x23) or DynamicallyDefineDataByMemoryAddress (0x2C: sub-function 02) services, create one container for each Default/Unlock/Whitelisted memory range defined in your system according to CYS4008.
+
+\input{generated/tables/configSetMemRange.tex}
+SscMemoryRangeStart and SscMemoryRangeEnd are both included in the memory range.
+
+\subsubsection{Configuration of DID 0xF081}
+\label{sec:f081config}
+DID 0xF081 provides information necessary for key provisioning. This section guides you through the configuration of DID 0xF081.
+
+\begin{itemize}
+	\item Please configure the SscDcmReferences reference to DCM's 0xF081. (refer to image \ref{fig:did_F081_ref})
+	\item It is necessary to configure the DcmDspDidSignals within the DCM, ensuring that both the number of signals and the DcmDspDidByteOffset are correct according to SDV-6001. However, since this DID has a dynamic length, we will create a DcmDspDidSignals for this DID with the DcmDspDidByteOffset set to 0 and the DcmDspDataSize set to 36. (refer to image \ref{fig:DCM_didSignal_F081_config})
+	\item In the DcmDspData, the DcmDspDataType shall be set to UINT8\_DYN to generate the ReadDataLength function. In this function, conditions will be checked, and the data length for the response data of this DID (F081) will be set.(see example \ref{fig:DCM_DataSize_F081_config} ).
+\end{itemize}
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.5]{images/Ssc_ref_did_F081.png}
+	\caption{Reference to DID 0xF081 configuration in DCM.}
+	\label{fig:did_F081_ref}
+\end{figure}
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.5]{images/Ssc_DCM_didSignal_F081.png}
+	\caption{How to configure DID signals for 0xF081 in DCM.}
+	\label{fig:DCM_didSignal_F081_config}
+\end{figure}
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.5]{images/Ssc_DCM_DataSize_F081_config.png}
+	\caption{How to configure DID data for 0xF081 in DCM.}
+	\label{fig:DCM_DataSize_F081_config}
+\end{figure}
+
+\subsection{SscConfigSet/SscAPSRKP}\label{sec:SscConfigSetSscAPSRKP}
+This container includes the information needed to support the APSRKP feature.
+
+\input{generated/tables/configSetAPSRKP.tex}
+
+
+\subsubsection{SscConfigSet/SscAPSRKP/SscCysInfoBlocks}
+This sub-container specifies the code flash addresses of Cys Info Block A and Cys Info Block B.
+
+\input{generated/tables/configSetCysInfoBlock.tex}
+
+
+\subsubsection{SscConfigSet/SscAPSRKP/SscVehicleRegionMessage}
+This container shall be configured to enable the detection of the Vehicle Region value sent by the Gateway.
+
+\input{generated/tables/configSetVehicleRegionMessage.tex}
+
+\subsubsection{SscConfigSet/SscAPSRKP/SscNvMSecFeaturesReferences}
+This container shall be configured to refer to the NVM blocks which are able to accessable by Bootloader.
+
+\input{generated/tables/SscNvMSecFeaturesReferences.tex}
+
+\subsection{SscConfigSet/SscDcmReferences - References to Diagnostic Rids/Dids and etcera}
+\label{Subsection:SscDiagReferences}
+
+This container contains the references to the Diagnostics services that SSC performs. By providing a reference, the SSC can create the correct ports based on the interfaces the Dcm module will create
+
+\input{generated/tables/diagRef.tex}
+
+\subsection{SscConfigSet/SscSBAT}
+\label{sec:SscConfigSetSscSBAT}
+This sub-container shall be configured when SBAT is supported. It will contain all information about SBAT.
+
+\input{generated/tables/configSetSBAT.tex}
+
+\subsection{SscGeneral - General Parameters}
+\label{sec:generalParams}
+These configurations are general configurations related to the entire SSC module. Where possible, the GM defined names are reused.
+
+\input{generated/tables/general.tex}
+
+\subsection{Message Authentication Configuration Table}
+\label{subsection:authconftable}
+The user shall provide the content of the Message Authentication Configuration Table (MACT) file provided by GM by creating a SscMessage container for each Message Data Entry with unique authentication ID (see Section 3.1.4) and an SscCounter container for each Counter Sync Message. The mapping between the Message Data Entry fields and the SSC configuration parameters is the following:
+
+\begin{itemize}
+	\item Authentication Message Id $\longrightarrow$SscConfigSet/SscMessage/SscAuthenticationId, 
+	
+	\item Freshness Counter Tx length $\longrightarrow$ SscConfigSet/SscMessage/SscSecOCRef/SecOCFreshnessValue TruncLength;	
+	\item MAC\_Tx\_Length $\longrightarrow$ SscConfigSet/SscMessage/SscMacTxLength;
+	\item Counter Sync Message ID $\longrightarrow$
+	\begin{itemize}
+		\item SscConfigSet/SscMessage/SscCounterIdByte0, 
+		\item SscConfigSet/SscMessage/SscCounterIdByte1, 
+		\item SscConfigSet/SscMessage/SscCounterIdByte2, 
+		\item SscConfigSet/SscMessage/SscCounterIdByte3, 
+		\item SscConfigSet/SscMessage/SscCounterIdByte4;
+		
+	\end{itemize}
+    \item Key Slot Number $\longrightarrow$ SscConfigSet/SscMessage/SscMessageInfos/ SscSscKeySlotNumber;
+    \item Security Flags (F\_ID) $\longrightarrow$ SscConfigSet/SscMessage/SscSecurityFlags;
+    \item Tx Module $\longrightarrow$ SscConfigSet/SscMessage/SscMessageInfos/SscTxModule.
+\end{itemize}
+\noindent
+The parameter SscConfigSet/SscMessage/SscMessageInfos/SscCalibrationEntryInit defines the initialization value that the Calibration Parameter $<$Tx Module$>$\_$<$Authentication\_ID$>$ will hold at SW build time. The user can then change the calibration parameter with a calibration tool.
+
+\section{User Configuration of Callbacks and Data Structures}
+The template file (Ssc\_User\_Configuration.c) delivered with the Ssc is intended to be completed by the user to specify certain necessary callbacks and accesses that the Ssc cannot achieve by itself.
+
+\subsection{ErrorHook Function: Ssc\_ErrorHook}
+The Ssc\_ErrorHook function will be called whenever the SSC encounters and error it can’t resolve by itself. The purpose of the ErrorHook is to allow the application to take necessary action for that particular error. Errors that are fatal will have the “ERR\_SSC\_FATAL\_ERROR\_BIT” bit set. The application code should not return from ErrorHook when a fatal error occurs. The ErrorCode appendix below describes the errors in more detail.
+
+\subsection{External Time Delay: Ssc\_external\_time\_delay}
+When accessing CSM services, if the CSM returns BUSY, the SSC will retry the service.  However, to prevent the SSC from retrying the service at a fast rate, this callback is used to throttle the requests to a “reasonable” rate. The parameter passed into the function is the delay time in microseconds the SSC is requesting to wait. It’s recommended that the user code allow other tasks to execute if this wait time is too large. NOTE: the time passed to this function comes directly from the SSC\_MacGen\_Verify\_Retry\_Delay parameter configured in ISOLAR-AB.
+
+\subsection{Configuration without using SecP}
+\label{subsection:nonSecPintegration}
+The Crypto Driver module is part of the micro controller abstraction layer and is the lower layer of the Crypto Interface module and Crypto Service
+Manager module. It implements a generic interface for \textbf{synchronous} cryptographic primitives and also supports key storage, key
+configuration, and key management for cryptographic services. The keys and the cryptographic primitives can be configured by using the standard
+AUTOSAR configuration mechanisms.
+
+In order to interact with SUM\_SSC, the configurations have to comply the following condition:
+\begin{itemize}
+	\item The Security Peripheral should not be configured. Hence, the message authentication is not allowed.
+	\item The parameter IVMAS (In Vehicle Message Authentication Supported) shall be also at FALSE.
+	\item The parameter NOKSS (Number of Key Slots Supports) shall be also zero (0x00) because message authentication is not supported.
+\end{itemize}
+
+%SSC configures without using SecP
+\begin{figure}[H]
+	\centering
+	\includegraphics[scale=0.7]{images/SSC_noSecP_Configured.png}
+	\caption{SSC configuration without SecP integrated}
+\end{figure}
+\clearpage
+\subsection{Memory Mapping Sections}
+\label{sec:mem}
+The SSC defines some memory mapping sections for supporting memory protection of some specific variables. SUM\_SSC uses the following memory mapping sections:
+
+\begin{itemize}
+	\item SEC\_RAM\_VAR for the variables to be stored in Secure RAM according to GM specifications (e.g., Authoritative/Active Counters, SBI flag, Session Key, etc.). SSC uses the Ram Guards (if correctly configured in the SscGeneral container) when modifying the variables placed in this section;
+	\item SEC\_CSM\_HSM\_VAR for the variables passed to the HSM that are written by the HSM. These variables are assumed to be stored in a protected memory area shared with the HSM, indeed SSC uses the Ram Guards (if correctly configured in the SscGeneral container) when modifying the variables placed in this section;
+	\item UNSEC\_CSM\_HSM\_VAR for the variables passed to the HSM that are only read by the HSM.
+	\item SEC\_APSRKP\_VAR for variables that are dependent on APSRKP.
+\end{itemize}
+\noindent 
+The memory sections, mentioned above and defined in the SWCD arxml file, are present in the \code{SUM_SSC_IVNA_MemMap.h} header file which must be generated via the MemMapGen generator.
+
+\subsection{HSM Error Reporting through BswM}
+The SSC component includes the RPort RP\_ErrorStatus for receiving the HSM error notification from BswM. This Mode User Port refers to the Mode Declaration Group SECP\_Error\_Status and SSC reports the HSM error codes using the following mapping with SECP\_Error\_Status modes:
+
+For the correct error code reporting SSC assumes that BswM configuration includes the definition of:
+
+\begin{itemize}
+	\item a Mode Switch Port to be connected to RP\_ErrorStatus;
+	\item a Mode Request Port to receive mode change requests from Cry module;
+	\item a Rule for each mode change notification to SSC. 	
+\end{itemize}
+
+%Table
+\input{generated/tables/hsmErr.tex}

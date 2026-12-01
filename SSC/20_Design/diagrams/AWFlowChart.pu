@@ -1,0 +1,67 @@
+@startuml activitydiagramAWHandlingOutofRange
+skinparam scale 0.8
+skinparam ActivityFontSize 11
+skinparam ArrowFontSize 10
+skinparam DiamondFontSize 10
+<style>
+activity {
+  StartColor #B8CED9
+  EndColor #B8CED9
+  BackgroundColor #B8CED9
+  LineColor black
+  FontName Bitstream Vera Sans
+  FontSize 11
+}
+diamond {
+    BackgroundColor #B8CED9
+    LineColor black
+    FontColor black
+    FontName Bitstream Vera Sans
+    FontSize 10
+  }
+arrow {
+    LineColor black
+    FontColor black
+    FontName Bitstream Vera Sans
+    FontSize 10
+  }
+</style>
+start
+: New Ignition Cycle;
+: Set all AW to Full;
+: New Message;
+: Get FVID;
+if (First MAC verification\nfor this FVID?) then (yes)
+	:MAC verification\n(any orientation);
+	:HighestFV = Msg FV;
+	:Process msg;
+elseif (Service-Oriented?) then (yes)
+	if (Msg FV > HighestFV?) then (yes)
+		if (MAC OK?) then (yes)
+			:Update AW Mask;
+			:Update HighestFV;
+			:Process msg;
+		else (no)
+			:Reject;
+		endif
+	elseif (Within AW?) then (yes)
+		if (Already accepted?) then (no)
+			if (MAC OK?) then (yes)
+				:Update AW bit;
+				:Process msg;
+			else (no)
+				:Reject;
+			endif
+		else (yes)
+			:Reject;
+		endif
+	elseif (Msg FV = HighestFV?) then (yes)
+		:Reject;
+	else (no)
+		:Reject;
+	endif
+else (no)
+	:MAC verification\n& process msg;
+endif
+stop
+@enduml

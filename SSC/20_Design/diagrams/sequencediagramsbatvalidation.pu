@@ -1,0 +1,259 @@
+@startuml sequencediagramsbatvalidation
+' NOTE: This diagram has been split into three sub-diagrams for better maintainability:
+' - sequencediagram_sbat_init.pu (Initialization phase)
+' - sequencediagram_sbat_operations.pu (Runtime operations and DID handling)  
+' - sequencediagram_sbat_validation.pu (Validation process details)
+' This file is kept for reference but is no longer used in documentation builds.
+
+skinparam sequence {
+  ArrowColor black
+  ArrowFontName Bitstream Vera Sans
+  LifeLineBorderColor black
+
+  ParticipantBorderColor black
+  ParticipantBackgroundColor #B8CED9
+  ParticipantFontName Bitstream Vera Sans
+  ParticipantFontSize 13
+  ParticipantFontColor black
+}
+
+Actor Tester
+control Scheduler1 as Task1
+control Scheduler2 as Task2
+participant DCM as DCM
+box SSC
+  participant Sum_Ssc_Autosar_Runnables as Autosar_Runnables
+  participant Sum_Ssc_Main as Ssc_Main
+  participant Sum_Ssc_SBAT_Validation as SBAT_Val
+  participant Sum_Ssc_EcuUnlock as Ecu_Unlock
+end box
+
+group Init phase
+Task2 -> Autosar_Runnables: RE_SSC_Init()
+activate Autosar_Runnables
+Autosar_Runnables -> Ssc_Main: Ssc_Main_Init()
+activate Ssc_Main
+Ssc_Main -> Ecu_Unlock: Ssc_EcuUnlock_Init()
+activate Ecu_Unlock
+
+Ecu_Unlock -> Ecu_Unlock: Call Ssc_GetInitializeHWIO_SP_Status
+alt Secure Boot Supported
+    alt GHSM Init Successful
+        Ecu_Unlock -> Ecu_Unlock: Set Ssc_CheckGHSMInitStatus
+        Ecu_Unlock -> Ecu_Unlock: Set Ssc_isGHSMCheckFinish
+        Ecu_Unlock --> SBAT_Val: SSC_ValidationProcess()
+        activate SBAT_Val
+        SBAT_Val -> SBAT_Val: SSC_ValidationProcess()
+        deactivate SBAT_Val
+    else GHSM Init Failed
+        Ecu_Unlock --> Ecu_Unlock: Reset Ssc_CheckGHSMInitStatus
+        Ecu_Unlock --> Ecu_Unlock: Set Ssc_isGHSMCheckFinish
+    end
+    alt GHSM BUSY
+        Ecu_Unlock -> Ecu_Unlock: Reset Ssc_CheckGHSMInitStatus
+        Ecu_Unlock -> Ecu_Unlock: Reset Ssc_isGHSMCheckFinish
+    end
+else Secure Boot Not Supported but SBAT supported
+    Ecu_Unlock -> SBAT_Val: SSC_ValidationProcess()
+    activate SBAT_Val
+    SBAT_Val -> SBAT_Val: SSC_ValidationProcess()
+    deactivate SBAT_Val
+end
+
+deactivate Ecu_Unlock
+deactivate Ssc_Main
+deactivate Autosar_Runnables
+end
+
+par Periodic task
+Task1 -> Autosar_Runnables: Runnable_Ssc_Main()
+activate Autosar_Runnables
+Autosar_Runnables -> Ssc_Main: Ssc_Main()
+activate Ssc_Main
+
+alt Secure Boot supported and SBAT supported
+    Ssc_Main -> SBAT_Val: VerifyGHSMStatus()
+    activate SBAT_Val
+    SBAT_Val -> SBAT_Val: Check GHSM Status
+    alt Ssc_CheckGHSMInitStatus is NOK && Ssc_isGHSMCheckFinish is Incomplete 
+      alt GHSM status is BUSY within 50ms
+          SBAT_Val -> SBAT_Val: Reset Ssc_CheckGHSMInitStatus
+          SBAT_Val -> SBAT_Val: Reset Ssc_isGHSMCheckFinish
+      end
+    else GHSM status is Complete
+        SBAT_Val -> SBAT_Val: Set Ssc_CheckGHSMInitStatus
+        SBAT_Val -> SBAT_Val: Set Ssc_isGHSMCheckFinish
+    end
+    deactivate SBAT_Val
+    alt Ssc_isGHSMCheckFinish is Complete and Ssc_CheckGHSMInitStatus is OK
+            Ssc_Main -> SBAT_Val: SSC_ValidationProcess()
+            activate SBAT_Val
+            SBAT_Val -> SBAT_Val: SSC_ValidationProcess()
+            deactivate SBAT_Val
+    end
+else Secure Boot Not Supported but SBAT supported
+    Ssc_Main -> SBAT_Val: SSC_ValidationProcess()
+    activate SBAT_Val
+    SBAT_Val -> SBAT_Val: SSC_ValidationProcess()
+    deactivate SBAT_Val
+end
+
+deactivate Ssc_Main
+deactivate Autosar_Runnables
+
+else DID write
+alt Secure Boot supported and SBAT supported
+    alt Ssc_isGHSMCheckFinish is Complete and Ssc_CheckGHSMInitStatus is OK then
+        Tester -> DCM: Successful DID 0xF0F4 Write \n or \n Successful DID 0xE0B5 Write
+        activate DCM
+        DCM -> SBAT_Val: Runnable_SSC_DID_SBAT_WriteData(DCM_INITIAL)
+        activate SBAT_Val
+        
+        SBAT_Val -> SBAT_Val: SSC_SBAT_HandleInitialRequest()
+        SBAT_Val -> SBAT_Val: Copy Data to Ssc_SBAT_Image
+        SBAT_Val -> NVM: Ssc_NvmWriteBlock(SBAT_Block)
+        SBAT_Val -> SBAT_Val: Set state to SSC_SBAT_WRITE_SBAT_DID
+        SBAT_Val --> DCM: E_PENDING
+        deactivate SBAT_Val
+        deactivate DCM
+        
+        loop DCM_PENDING calls until completion
+            Tester -> DCM: DCM calls with PENDING status
+            activate DCM
+            DCM -> SBAT_Val: Runnable_SSC_DID_SBAT_WriteData(DCM_PENDING)
+            activate SBAT_Val
+            
+            SBAT_Val -> SBAT_Val: SSC_SBAT_HandlePendingRequest()
+            
+            alt Current state is SSC_SBAT_WRITE_SBAT_DID
+                SBAT_Val -> SBAT_Val: SSC_SBAT_ProcessSBATDIDWrite()
+                SBAT_Val -> NVM: Ssc_NvmGetErrorStatus(SBAT_Block)
+                
+                alt SBAT DID write successful (E_OK)
+                    SBAT_Val -> SBAT_Val: Set isSbatDIDWritesuccessful = TRUE
+                    SBAT_Val -> SBAT_Val: Set SBI_NewSBAT_b = TRUE
+                    SBAT_Val -> NVM: Ssc_NvmWriteBlock(SBI_NewSBAT_Block)
+                    SBAT_Val -> SBAT_Val: Set state to SSC_SBAT_WRITE_NEW_SBAT_FLAG
+                    SBAT_Val --> DCM: E_PENDING
+                else SBAT DID write failed (E_NOT_OK)
+                    alt Retry count < SSC_SBAT_MAX_WRITE_RETRIES
+                        SBAT_Val -> NVM: Ssc_NvmWriteBlock(SBAT_Block) - Retry
+                        SBAT_Val -> SBAT_Val: Increment sbatDIDWriteFailCount
+                        SBAT_Val --> DCM: E_PENDING
+                    else Max retries reached
+                        SBAT_Val -> SBAT_Val: Set state to SSC_SBAT_WRITE_ERROR
+                        SBAT_Val -> SBAT_Val: SSC_SBAT_ResetWriteContext()
+                        SBAT_Val --> DCM: E_NOT_OK (DCM_E_CONDITIONSNOTCORRECT)
+                    end
+                else Still pending (E_PENDING)
+                    SBAT_Val --> DCM: E_PENDING
+                end
+                
+            else Current state is SSC_SBAT_WRITE_NEW_SBAT_FLAG
+                SBAT_Val -> SBAT_Val: SSC_SBAT_ProcessNewSBATFlagWrite()
+                SBAT_Val -> NVM: Ssc_NvmGetErrorStatus(SBI_NewSBAT_Block)
+                
+                alt SBI_NewSBAT write successful (E_OK)
+                    SBAT_Val -> SBAT_Val: Set isNewSbatFlagWriteSuccessful = TRUE
+                    SBAT_Val -> SBAT_Val: Set state to SSC_SBAT_WRITE_COMPLETED
+                    SBAT_Val --> DCM: E_PENDING
+                else SBI_NewSBAT write failed (E_NOT_OK)
+                    alt Retry count < SSC_SBAT_MAX_WRITE_RETRIES
+                        SBAT_Val -> NVM: Ssc_NvmWriteBlock(SBI_NewSBAT_Block) - Retry
+                        SBAT_Val -> SBAT_Val: Increment newSBATFlagWriteFailCount
+                        SBAT_Val --> DCM: E_PENDING
+                    else Max retries reached
+                        SBAT_Val -> SBAT_Val: Set state to SSC_SBAT_WRITE_ERROR
+                        SBAT_Val -> SBAT_Val: SSC_SBAT_ResetWriteContext()
+                        SBAT_Val --> DCM: E_NOT_OK (DCM_E_CONDITIONSNOTCORRECT)
+                    end
+                else Still pending (E_PENDING)
+                    SBAT_Val --> DCM: E_PENDING
+                end
+                
+            else Current state is SSC_SBAT_WRITE_COMPLETED
+                SBAT_Val -> SBAT_Val: SSC_SBAT_ProcessWriteCompletion()
+                note right: Only after both SBAT DID and SBI_NewSBAT flag are written successfully
+                SBAT_Val -> SBAT_Val: Set SSC_SBAT_Validation_State = SSC_SBAT_Validation_Init
+                SBAT_Val -> SBAT_Val: SSC_ValidationProcess()
+                SBAT_Val -> SBAT_Val: SSC_SBAT_ResetWriteContext()
+                SBAT_Val --> DCM: E_OK
+            end
+            
+            deactivate SBAT_Val
+            deactivate DCM
+        end
+    else GHSM conditions not met
+        Tester -> DCM: DID Write Request
+        activate DCM
+        DCM -> SBAT_Val: Runnable_SSC_DID_SBAT_WriteData(DCM_INITIAL)
+        activate SBAT_Val
+        SBAT_Val --> DCM: E_NOT_OK (NRC DCM_E_CONDITIONSNOTCORRECT)
+        deactivate SBAT_Val
+        deactivate DCM
+    end
+else Non-secure boot case but SBAT supported
+    Tester -> DCM: Successful DID 0xF0F4 Write \n or \n Successful DID 0xE0B5 Write
+    activate DCM
+    DCM -> SBAT_Val: Runnable_SSC_DID_SBAT_WriteData(DCM_INITIAL)
+    activate SBAT_Val
+    
+    note right: Same state machine flow as secure boot case
+    SBAT_Val -> SBAT_Val: SSC_SBAT_HandleInitialRequest()
+    SBAT_Val -> SBAT_Val: Copy Data to Ssc_SBAT_Image
+    SBAT_Val -> NVM: Ssc_NvmWriteBlock(SBAT_Block)
+    SBAT_Val --> DCM: E_PENDING
+    deactivate SBAT_Val
+    deactivate DCM
+    
+    note right: DCM_PENDING handling follows same pattern as above
+    note right: Sequential write: SBAT DID → SBI_NewSBAT flag → Validation
+end
+
+group SSC_ValidationProcess
+alt if SSC_SBAT_Validation_State == SSC_SBAT_Validation_Init
+  SBAT_Val -> SBAT_Val: Reset SBI_Unlock_Flag
+  activate SBAT_Val
+  SBAT_Val -> SBAT_Val: Reset SBI_MAC_Flag
+  alt if SBAT version is V2
+      SBAT_Val -> SBAT_Val: Set SBI_Unlock_Levels is 0x0000
+      SBAT_Val -> SBAT_Val: Update Ssc_Update_UnlockLevelsOpened_Flags
+  end
+  deactivate SBAT_Val
+end
+
+alt if SSC_SBAT_Validation_State != SSC_SBAT_Validation_Done
+  SBAT_Val -> SBAT_Val: validation_result = SSC_ValidateSBATProcess()
+  activate SBAT_Val
+  
+  alt if validation_result == E_OK
+      SBAT_Val -> SBAT_Val: isSbatDeletionRequired = FALSE
+      SBAT_Val -> SBAT_Val: Ssc_SBAT_Reset_SBI_Unlock_Flag(TRUE)
+      SBAT_Val -> SBAT_Val: Ssc_CheckIVNMsgAuthBitValue()
+      SBAT_Val -> SBAT_Val: Extract SBI_Unlock_Levels from SBAT_Image
+      SBAT_Val -> SBAT_Val: Ssc_Update_UnlockLevelsOpened_Flags()
+  else if validation_result == E_NOT_OK
+      SBAT_Val -> SBAT_Val: isSbatDeletionRequired = TRUE
+      SBAT_Val -> SBAT_Val: SSC_SBAT_EraseSBATInRAM()
+      SBAT_Val -> SBAT_Val: SSC_SBAT_WriteDIDNvM()
+      SBAT_Val -> SBAT_Val: Ssc_Internal_ErrorHook(ERR_SSC_SBAT_VALIDATION_ERROR, 0u)
+  else
+      note right: E_PENDING - Do nothing
+  end
+  deactivate SBAT_Val
+end
+
+alt if SSC_SBAT_Validation_State == SSC_SBAT_Validation_Done and (SBI_Unlock_Flag == TRUE or isSbatDeletionRequired == TRUE)
+    alt if isSbatDeletionRequired == TRUE
+        SBAT_Val -> NVM: Ssc_NvmGetErrorStatus(SBAT_Block)
+        activate SBAT_Val
+        alt if Ssc_LastNvMRequestResult_SBAT_DID != E_PENDING
+            SBAT_Val -> SBAT_Val: isSbatDeletionRequired = FALSE
+        end
+        deactivate SBAT_Val
+    end
+    SBAT_Val -> SBAT_Val: SSC_ProcessStoreSBAT_Var()
+end
+
+end
+@enduml

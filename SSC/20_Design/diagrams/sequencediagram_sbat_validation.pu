@@ -1,0 +1,63 @@
+@startuml sequencediagram_sbat_validation
+skinparam sequence {
+  ArrowColor black
+  ArrowFontName Bitstream Vera Sans
+  LifeLineBorderColor black
+
+  ParticipantBorderColor black
+  ParticipantBackgroundColor #B8CED9
+  ParticipantFontName Bitstream Vera Sans
+  ParticipantFontSize 13
+  ParticipantFontColor black
+}
+
+Actor Tester
+control Scheduler1 as Task1
+control Scheduler2 as Task2
+participant DCM as DCM
+box SSC
+  participant Sum_Ssc_Autosar_Runnables as Autosar_Runnables
+  participant Sum_Ssc_Main as Ssc_Main
+  participant Sum_Ssc_SBAT_Validation as SBAT_Val
+  participant Sum_Ssc_EcuUnlock as Ecu_Unlock
+end box
+
+note right of SBAT_Val: SSC_SBAT_Validation_State = SSC_SBAT_Validation_Init
+
+group SSC_ValidationProcess
+alt if SSC_SBAT_Validation_State != SSC_SBAT_Validation_Done
+  SBAT_Val -> SBAT_Val: validation_result = SSC_ValidateSBATProcess()
+  activate SBAT_Val
+     
+  alt if validation_result == E_OK
+      SBAT_Val -> SBAT_Val: isSbatDeletionRequired = FALSE
+      SBAT_Val -> SBAT_Val: Ssc_SBAT_Reset_SBI_Unlock_Flag(TRUE)
+      SBAT_Val -> SBAT_Val: Ssc_CheckIVNMsgAuthBitValue()
+      SBAT_Val -> SBAT_Val: Extract SBI_Unlock_Levels from SBAT_Image
+      SBAT_Val -> SBAT_Val: Ssc_Update_UnlockLevelsOpened_Flags()
+  else if validation_result == E_NOT_OK
+      SBAT_Val -> SBAT_Val: isSbatDeletionRequired = TRUE
+      SBAT_Val -> SBAT_Val: SSC_SBAT_EraseSBATInRAM()
+      SBAT_Val -> SBAT_Val: SSC_SBAT_WriteDIDNvM()
+      SBAT_Val -> SBAT_Val: Ssc_Internal_ErrorHook(ERR_SSC_SBAT_VALIDATION_ERROR, 0u)
+  else
+      note right: E_PENDING - Do nothing
+  end
+  deactivate SBAT_Val
+end
+
+alt if SSC_SBAT_Validation_State == SSC_SBAT_Validation_Done and (SBI_Unlock_Flag == TRUE or isSbatDeletionRequired == TRUE)
+    alt if isSbatDeletionRequired == TRUE
+        SBAT_Val -> NVM: Ssc_NvmGetErrorStatus(SBAT_Block)
+        activate SBAT_Val
+        alt if Ssc_LastNvMRequestResult_SBAT_DID != E_PENDING
+            SBAT_Val -> SBAT_Val: isSbatDeletionRequired = FALSE
+        end
+        deactivate SBAT_Val
+    end
+    SBAT_Val -> SBAT_Val: SSC_ProcessStoreSBAT_Var()
+end
+
+end
+
+@enduml

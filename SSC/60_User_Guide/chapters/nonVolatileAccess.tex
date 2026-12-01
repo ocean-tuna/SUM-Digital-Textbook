@@ -1,0 +1,49 @@
+\chapter{Non-Volatile Access}
+
+\label{sec:nonVolatileAccess}
+This section describes how the SSC accesses non-volatile memory and what assumptions are made in the design. As shown in the diagram below, the SSC assumes that the user will configure RAM blocks that will contain the relevant data for the particular block. SSC assumes also that all the RAM blocks are configured with \textbf{NvMSelectBlockForReadAll} and \textbf{NvMSelectBlockForWriteAll} parameters set to \textbf{true}. The NvMService interface is expected by the SSC to call the NvM Services GetErrorStatus, SetRamBlockStatus, and WriteBlock.
+
+%images
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.6]{images/sscIB.jpg}
+	\caption{Interaction between SSC Internal Behavior, NvM and RAM blocks}
+\end{figure}
+\noindent
+As can be seen from the configuration parameters the following NVM Blocks are expected by the SSC.
+
+%table NvM
+\input{generated/tables/nvaccess.tex}
+
+\textbf{NOTE: Upon startup, the SSC assumes that all RAM blocks have valid data (or recovered data). If during the startup process an error in a block is detected, the NVM Manager, or other user code shall ensure the last known good value be placed into the RAM blocks.}
+\\
+\\
+\textbf{NOTE: In case of any NvM write request error, during its execution SUM\_SSC will use the updated value in RAM. The RAM value will be unsynchronized with that stored in NVM until next NvM write request succeeds.}
+\\
+\\
+\textbf{NOTE: for NvM Data blocks that SSC shares with the FBL, the data are in BIG Endian format. The user must ensure that the data is converted to/from LITTLE Endian format when reading/writing the RAM block.}
+
+\section{NvM management in shutdown}
+To satisfy GB4002 requirements related to counter management at shutdown, the SSC and the underlying user code must be coordinated as described below.
+During the call to NvM\_WriteAll, the user must take care of the following:  NvmShutdownStateBlock must be written to the value specified below AFTER all authoritative and active counters have been committed to the NVM device.
+To facilitate this, the SSC has provided two hooks that the application must call at the appropriate time:
+
+\begin{itemize}
+	\item \textbf{Ssc\_Main\_ShutdownHook\_Write\_Counters()}: must be called after the application has decided to shutdown the ECU, but before the NvM\_WriteAll is invoked. This function will commit all counters to the RAM Block.
+	\item \textbf{Ssc\_Main\_ShutdownHook\_Write\_ShutdownStatus()}: must be called after all counters have been written to NVM. This function will update the Shutdown Status RAM Block to the shutdown value. The application must then ensure this is committed to NVM.
+\end{itemize}
+\noindent
+As the number of Anti-Replay counters could be relatively high, the key provisioning of all the key slots in sequence could overload the NvM module with several WriteBlock requests. To improve the robustness and data consistency of the system, SSC provides an additional hook for storing the Key Slot Provision State Flags at shutdown:
+
+\begin{itemize}
+	\item \textbf{Ssc\_Main\_ShutdownHook\_Write\_KSPSFlags()}: must be called after the application has decided to shutdown the ECU, but before the NVM\_WriteAll is invoked. This function will commit all the Key Slot Provision State Flags to the RAM Block.
+\end{itemize}
+
+When Reprogramming is requested, SUM\_SSC will prepare to shutdown by writing the counters and the ShutdownStatus into the NvM block (SHUTDOWN\_REQUEST\_MODE 
+state in Ssc\_Main.c).
+\newline In this stage, SUM\_SSC will not allow shutdown until counters and ShutdownStatus writing are completed.    
+Once the counters and ShutdownStatus writing into NvM have been completed, SUM\_SSC will vote for shutdown by updating ShutdownPermission interface.
+
+\begin{itemize}
+	\item \textbf{Ssc\_Main\_WrapperNvMWrite\_AllCounters()}: could be called by the user application to save all the SSC Counters before a reset that is not handled by the normal Autosar workflow.
+\end{itemize}

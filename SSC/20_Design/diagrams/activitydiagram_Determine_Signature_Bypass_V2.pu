@@ -1,0 +1,52 @@
+@startuml
+start
+
+if (Validation State is SSC_PreSBATValidation_RegionInfo) then (Yes)
+    :Validate Region Info;
+endif
+
+if (Validation State is "Initialization") then (Yes)
+    :Check if the following conditions are met:
+    - Module ID matches;
+    - Data type is desired;
+    if (All conditions are met?) then (Yes)
+        :Perform Security Control Verification;
+        :Check the BIS (Boot Integrity Status);
+        if (BIS status is valid?) then (Yes)
+            :Keep return value as E_OK;
+        else (No)
+            :Set return value to E_NOT_OK;
+        endif
+    else (No)
+        :Set return value to E_NOT_OK;
+    endif
+endif
+
+if (Validation State is "Get Signer Info") then (Yes)
+    :Retrieve the SBAT Signature Key;
+    if (Key retrieval is successful?) then (Yes)
+        :Move to "Validate Signature" state;
+    else (No)
+        :Set return value to E_NOT_OK;
+    endif
+endif
+
+if (Validation State is "Validate Signature") then (Yes)
+    :Validate the SBAT Signature;
+    if (Signature validation is successful?) then (Yes)
+        :Process the New SBAT sequence;
+        :Set return value to E_OK;
+        :Move to "Done" state;
+    else (No)
+        :Set return value to E_NOT_OK;
+        :Move to "Done" state;
+    endif
+endif
+
+if (Return value is E_NOT_OK) then (Yes)
+    :Set Validation State to "Done";
+endif
+
+:Return the final return value;
+stop
+@enduml

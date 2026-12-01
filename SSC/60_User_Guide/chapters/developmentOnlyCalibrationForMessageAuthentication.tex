@@ -1,0 +1,5 @@
+\chapter{Development Only Calibration For Message Authentication}
+In some cases, the functionality of message authentication should be turned ON/OFF for specific messages.
+By setting the MSG\_MAC\_STATUS equal to 0x35, if the message is enabled, and the development calibration is allowed and the SBA ticket exists and is validated, the message authentication is disabled.
+DID 0xF081 (ECUKeyConfigurationData) IVMAS is equal to 0x00 when all messages are disabled ($<$Tx Module$>$$<$Authentication\_ID$>$ for Rx PDUs, and SSM\_C\_Disable$<$PDU Name$>$ for Tx PDUs). If at least one message is enabled, IVMAS is set to 0x01 and the conditions for allowing the Development only Calibration for Message Authentication are assessed. 
+If the authentication is disabled for all messages then IVMAS is set to 0x00. Otherwise, if authentication is enabled for one message or more, DID 0xF081 (ECUKeyConfigurationData) IVMAS is set to 0x01.

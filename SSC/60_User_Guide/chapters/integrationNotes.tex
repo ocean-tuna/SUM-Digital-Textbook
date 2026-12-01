@@ -1,0 +1,32 @@
+\chapter{Integration Notes}
+\label{ch:IntegrationNotes}
+
+This version of RTA-SUM SSC is recommended for SDV 2.0 program and is \textbf{NOT qualified for use in production/series releases.} 
+
+\section{Integration into a Project}
+There is no need for standard installation procedure for RTA-SUM SSC. Once RTA-SUM plugin is installed, RTA-SUM SSC gets available for being integrated into a project. Create a new RTA-CAR project in ISOLAR-AB and select the Model Year (MY) version. Open the RTA Code Generator dialog and enable RTA-SUM SSC by choosing the MY selected during the project creation. If the option Not Configured is chosen instead, the module will not be integrated.
+\\
+\\
+Refer to \href {https://rtahotline.etas.com/confluence/display/RH/RTA-SUM} {RTA-SUM Knowledge Base} for more details about how to integrate this module into a project. 
+
+\section{Prerequisites}
+You shall have the RTA-CAR toolchain installed as the following list and you must be familiar with the AUTOSAR specifications, terminology and methodology,
+\input{generated/tables/tools.tex}
+
+\section{Module Dependencies}
+The SSC module assumes it will be operating in system based on AR 20-11, with a full RTE, as well as SecOC, Com, Csm, Dcm and NvM Basic Software components.
+
+\textbf{Important: SSC supports SYNCHRONOUS operation only. All CSM operations must be configured for synchronous processing. Asynchronous CSM operation is not supported.}
+
+\underline{Note:} When configure DIDs in Dcm, please make sure the value of \textbf{DcmDspDataUsePort} is \newline
+\textbf{USE\_DATA\_ASYNCH\_CLIENT\_SERVER} for proper operation in SSC.
+
+
+\section{Configuring SSC}
+Once the complete package has been added to a BSW project, an additional module SSC should appear. From here you can open and begin configuring the module. Specific description of each configurable parameter is available in the “Description” view of ISOLAR-AB when a parameter is selected.
+\\
+\\
+Please refer to Section 3 for more details about RTA-SUM SSC configuration.
+
+\section{Generating Artifacts}
+Generating the C/H/SWCD files from your configuration is similar to other BSW modules delivered from ETAS. The Code Generation perspective of the ISOLAR-AB, should present the user with a dialog to select specific module within the project to generate. In case of any configuration errors present in SSC, the console window will output a description of any errors found during generation. Further, when the user is configuring the module, the Problems Log will show any active errors in the configuration of SSC. A third visual aid is the appearance of red X’s in the configuration view over invalid items. Simply hovering over these X’s will provide the user a description of the problem. These are static validations. 

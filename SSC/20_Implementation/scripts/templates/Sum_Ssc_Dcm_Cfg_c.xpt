@@ -1,0 +1,157 @@
+«IMPORT bsw»
+«IMPORT bsw::SscModule»
+«EXTENSION bsw::Sum_Ssc»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION templates::mathlib»
+«EXTENSION Sum_Ssc»
+«DEFINE SscDcmCfgC FOR Autosar»
+«FILE "Sum_Ssc_Dcm_Cfg.c"»
+/*
+ ******************************************************************************
+ * BEGIN: Banner
+ *-----------------------------------------------------------------------------
+ *                                 ETAS GmbH
+ *                      D-70469 Stuttgart, Borsigstr. 24
+ *-----------------------------------------------------------------------------
+ *
+ * COPYRIGHT RESERVED, 2020 ETAS GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as
+ * the communication of its contents to others without explicit authorization
+ * is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or
+ * design.
+ *-----------------------------------------------------------------------------
+ *    Administrative Information (automatically filled in)
+ *-----------------------------------------------------------------------------
+ * Project     : GM SUM
+ * Component   : SUM_SSC
+ * Date        : May 18, 2026
+ * Revision    : 8.0.1_Pr36
+ * Description : Module configuration source file for pre-compile configuration
+ *-----------------------------------------------------------------------------
+ * END: Banner
+ ******************************************************************************
+ */
+
+«IF ssc.sscGeneral.sscRID04DBEncryptedDIDRead_Support == true»
+
+#include "Sum_Ssc_Dcm_Cfg.h"
+#include "Rte_SUM_SSC_IVNA.h"
+
+/***************************************************************************************************************************
+ *											DID DATA SIGNALS ARRAYS
+ **************************************************************************************************************************/
+«REM»[$Satisfies $SDD_SSC 461][$Satisfies $SDD_SSC 460][$Satisfies $SDD_SSC 459]«ENDREM-»
+«FOREACH ssc.sscGeneral.getSupportedDids() AS did-»
+static DcmDidData Ssc_«did.shortName»_didDatas[«did.getSupportedDidSignals().size»U];
+«ENDFOREACH»
+
+«FOREACH ssc.sscGeneral.getSupportedDids() AS did-»
+/* did «did.shortName» */
+static DcmDidData Ssc_«did.shortName»_didDatas[«did.getSupportedDidSignals().size»U] =
+{
+	«LET did.getSupportedDidSignals().sortBy(e|e.dcmDspDidByteOffset) AS sortedSigList-»
+	«FOREACH sortedSigList AS sig-»
+	{
+		/* data start position */
+		«sig.dcmDspDidByteOffset.toInteger()»u,
+		/* data length in bytes */
+		«sig.dcmDspDidDataRef.dcmDspDataByteSize.toInteger()»u,
+		/* Data read mode */
+		«IF !isDIDReadStatic(sig.dcmDspDidDataRef)-»
+		READ_FROM_RTE,
+		«ELSE-»
+		READ_STATIC,
+		«ENDIF-»
+		/* Function pointer to ReadData function */
+		«IF !isDIDReadStatic(sig.dcmDspDidDataRef)-»
+			«IF isDIDReadCSAsynch(sig.dcmDspDidDataRef)-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.RTEFunction = &Rte_Call_SUM_SSC_IVNA_RP_SWC_SSC_DataServices_«sig.dcmDspDidDataRef.shortName»_ReadData},
+			«ELSE-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.RTESyncFunction = &Rte_Call_SUM_SSC_IVNA_RP_SWC_SSC_DataServices_«sig.dcmDspDidDataRef.shortName»_ReadData},
+			«ENDIF-»
+		«ELSE-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.StaticFunction = &«sig.dcmDspDidDataRef.dcmDspDataReadFnc»},
+		«ENDIF-»
+		/* Function pointer to ConditionCheckRead function */
+		«IF isConditionCheckReadFncUsed(sig.dcmDspDidDataRef)-»
+			«IF !isDIDReadStatic(sig.dcmDspDidDataRef)-»
+				«IF isDIDReadCSAsynch(sig.dcmDspDidDataRef)-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.RTEFunction = &Rte_Call_SUM_SSC_IVNA_RP_SWC_SSC_DataServices_«sig.dcmDspDidDataRef.shortName»_ConditionCheckRead},
+				«ELSE-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.RTESyncFunction = &Rte_Call_SUM_SSC_IVNA_RP_SWC_SSC_DataServices_«sig.dcmDspDidDataRef.shortName»_ConditionCheckRead},
+				«ENDIF-»
+			«ELSE-»
+		{.StaticFunction = &«sig.dcmDspDidDataRef.dcmDspDataConditionCheckReadFnc»},
+			«ENDIF-»
+		«ELSEIF !isDIDReadStatic(sig.dcmDspDidDataRef)-»
+			«IF isDIDReadCSAsynch(sig.dcmDspDidDataRef)-»
+		/* PRQA S 1053 # To use the union type. */
+		{.RTEFunction = NULL_PTR},
+			«ELSE-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.RTESyncFunction = NULL_PTR},
+			«ENDIF-»
+		«ELSE-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.StaticFunction =  NULL_PTR},
+		«ENDIF-»
+		/*! Function pointer to ReadDataLength function */
+		«IF !isDIDReadStatic(sig.dcmDspDidDataRef)-»
+			«IF isDIDLengthDynamic(sig.dcmDspDidDataRef)-»
+				«IF isDIDReadCSAsynch(sig.dcmDspDidDataRef)-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.RTEFunction = &Rte_Call_SUM_SSC_IVNA_RP_SWC_SSC_DataServices_«sig.dcmDspDidDataRef.shortName»_ReadDataLength},
+				«ELSE-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.RTESyncFunction = &Rte_Call_SUM_SSC_IVNA_RP_SWC_SSC_DataServices_«sig.dcmDspDidDataRef.shortName»_ReadDataLength},
+				«ENDIF-»
+			«ELSEIF isDIDReadCSAsynch(sig.dcmDspDidDataRef)-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.RTEFunction = NULL_PTR},
+			«ELSE-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.RTESyncFunction = NULL_PTR},
+			«ENDIF-»
+		«ELSEIF isDIDLengthDynamic(sig.dcmDspDidDataRef)-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.StaticFunction = &«sig.dcmDspDidDataRef.dcmDspDataReadDataLengthFnc»},
+		«ELSE-»
+		/* PRQA S 1053 1 # To use the union type. */
+		{.StaticFunction = NULL_PTR},
+		«ENDIF-»
+	},
+	«ENDFOREACH-»
+	«ENDLET-»
+};
+«ENDFOREACH-»
+
+/***************************************************************************************************************************
+ *											DID CONTAINER ARRAY for SSC usage
+ **************************************************************************************************************************/
+/* PRQA S 1531 1 */ /* This is a data container that might be used from others in future */
+«REM»[$Satisfies $SDD_SSC 461][$Satisfies $SDD_SSC 460][$Satisfies $SDD_SSC 459]«ENDREM-»
+const DcmDidDataConfigured Ssc_DID_Configured[Ssc_DID_CONFIGURED_IN_DCM_SIZE] =
+{
+	«FOREACH ssc.sscGeneral.getSupportedDids() AS did-»
+	{
+		/* DID Identifier */
+		«did.dcmDspDidIdentifier»u,
+		/* DID number of Data Signals */
+		«did.getSupportedDidSignals().size»u,
+		/* Pointer to DID Data signals array structure */
+		&Ssc_«did.shortName»_didDatas[0]
+	},
+	«ENDFOREACH»
+};
+
+«ENDIF»
+
+«ENDFILE»
+«ENDDEFINE»
+

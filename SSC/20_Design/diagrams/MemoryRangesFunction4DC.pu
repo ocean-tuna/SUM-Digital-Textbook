@@ -1,0 +1,19 @@
+@startuml
+start
+if(Read Memory) then (MemoryStart > MemoryEnd)
+ :return E_NOT_OK;
+else
+if (InValid) then (Yes)
+  :return E_NOT_OK; 
+else
+ if(InDefault) then (Yes)
+  :return E_NOT_OK;
+else
+ if (in_whitelist || in_unlock) then (Yes)
+  :return E_OK; 
+else
+  :return E_NOT_OK; 
+ endif
+endif
+stop
+@enduml

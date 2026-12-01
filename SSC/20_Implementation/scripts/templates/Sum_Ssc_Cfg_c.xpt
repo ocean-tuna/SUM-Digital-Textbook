@@ -1,0 +1,1142 @@
+«IMPORT bsw»
+«IMPORT bsw::SscModule»
+«IMPORT bsw::Sd»
+«EXTENSION bsw::Sum_Ssc»
+«EXTENSION org::eclipse::xtend::util::stdlib::io»
+«EXTENSION templates::mathlib»
+«EXTENSION Sum_Ssc»
+
+«DEFINE SscCfgC FOR Autosar»
+«FILE "Sum_Ssc_Cfg.c"»
+/*
+ ******************************************************************************
+ * BEGIN: Banner
+ *-----------------------------------------------------------------------------
+ *                                 ETAS GmbH
+ *                      D-70469 Stuttgart, Borsigstr. 24
+ *-----------------------------------------------------------------------------
+ *
+ * COPYRIGHT RESERVED, 2020 ETAS GmbH. All rights reserved.
+ * The reproduction, distribution and utilization of this document as well as
+ * the communication of its contents to others without explicit authorization
+ * is prohibited. Offenders will be held liable for the payment of damages.
+ * All rights reserved in the event of the grant of a patent, utility model or
+ * design.
+ *-----------------------------------------------------------------------------
+ *    Administrative Information (automatically filled in)
+ *-----------------------------------------------------------------------------
+ * Project     : GM SUM
+ * Component   : SUM_SSC
+ * Date        : May 18, 2026
+ * Revision    : 8.0.1_Pr36
+ * Description : Module configuration source file for pre-compile configuration
+ *-----------------------------------------------------------------------------
+ * END: Banner
+ ******************************************************************************
+ */
+#include "Sum_Ssc_Cfg.h"
+#include "Sum_Ssc_PBCfg.h"
+
+«IF (isSscSBATV1orV2Support(ssc.sscGeneral) == true)-»
+«IF (isSscSBATV2Support(ssc.sscGeneral) == true) -»
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscConfigSet.sscSBAT.sscNvmSBINewSBATBlockRef.nvMRamBlockDataAddress»[«ssc.sscConfigSet.sscSBAT.sscNvmSBINewSBATBlockRef.nvMNvBlockLength»u] ;
+uint8 * const «ssc.sscConfigSet.sscSBAT.sscNvmSBINewSBATBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscConfigSet.sscSBAT.sscNvmSBINewSBATBlockRef.nvMRamBlockDataAddress»;
+
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscConfigSet.sscSBAT.sscNvmSBIIgnitionCountBlockRef.nvMRamBlockDataAddress»[«ssc.sscConfigSet.sscSBAT.sscNvmSBIIgnitionCountBlockRef.nvMNvBlockLength»u] ;
+uint8 * const «ssc.sscConfigSet.sscSBAT.sscNvmSBIIgnitionCountBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscConfigSet.sscSBAT.sscNvmSBIIgnitionCountBlockRef.nvMRamBlockDataAddress»;
+
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscNvmSBIBOCntrBlockRef.nvMRamBlockDataAddress»[«ssc.sscGeneral.sscNvmSBIBOCntrBlockRef.nvMNvBlockLength»u] ;
+uint8 * const «ssc.sscGeneral.sscNvmSBIBOCntrBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscNvmSBIBOCntrBlockRef.nvMRamBlockDataAddress»;
+
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscConfigSet.sscSBAT.sscNvmSBIStoreCountBlockRef.nvMRamBlockDataAddress»[«ssc.sscConfigSet.sscSBAT.sscNvmSBIStoreCountBlockRef.nvMNvBlockLength»u] ;
+uint8 * const «ssc.sscConfigSet.sscSBAT.sscNvmSBIStoreCountBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscConfigSet.sscSBAT.sscNvmSBIStoreCountBlockRef.nvMRamBlockDataAddress»;
+
+«IF (isSscSecureBootSupport(ssc.sscConfigSet) == false) -»
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscConfigSet.sscSBAT.sscNvmAppNBIDBlockRef.nvMRamBlockDataAddress»[«ssc.sscConfigSet.sscSBAT.sscNvmAppNBIDBlockRef.nvMNvBlockLength»u] ;
+uint8 * const «ssc.sscConfigSet.sscSBAT.sscNvmAppNBIDBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscConfigSet.sscSBAT.sscNvmAppNBIDBlockRef.nvMRamBlockDataAddress»;
+«ENDIF -»
+
+«ENDIF -»
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscConfigSet.sscSBAT.sscNvmKeyNBIDBlockRef.nvMRamBlockDataAddress»[«ssc.sscConfigSet.sscSBAT.sscNvmKeyNBIDBlockRef.nvMNvBlockLength»u] ;
+uint8 * const «ssc.sscConfigSet.sscSBAT.sscNvmKeyNBIDBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscConfigSet.sscSBAT.sscNvmKeyNBIDBlockRef.nvMRamBlockDataAddress»;
+
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscConfigSet.sscSBAT.sscNvmSBATBlockRef.nvMRamBlockDataAddress»[«ssc.sscConfigSet.sscSBAT.sscNvmSBATBlockRef.nvMNvBlockLength»u] ;
+uint8 * const «ssc.sscConfigSet.sscSBAT.sscNvmSBATBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscConfigSet.sscSBAT.sscNvmSBATBlockRef.nvMRamBlockDataAddress»;
+«ENDIF -»
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscNvmECU_Provision_State_FlagRef.nvMRamBlockDataAddress»[«ssc.sscGeneral.sscNvmECU_Provision_State_FlagRef.nvMNvBlockLength»u];
+uint8 * const «ssc.sscGeneral.sscNvmECU_Provision_State_FlagRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscNvmECU_Provision_State_FlagRef.nvMRamBlockDataAddress»;
+
+«IF (isSecPSupport(ssc.sscGeneral) == true) -»
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscNvmShutdownStateBlockRef.nvMRamBlockDataAddress»[«ssc.sscGeneral.sscNvmShutdownStateBlockRef.nvMNvBlockLength»u] ;
+uint8 * const «ssc.sscGeneral.sscNvmShutdownStateBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscNvmShutdownStateBlockRef.nvMRamBlockDataAddress»;
+
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscNvmKey_Slot_Provision_State_FlagRef.nvMRamBlockDataAddress»[«ssc.sscGeneral.sscNvmKey_Slot_Provision_State_FlagRef.nvMNvBlockLength»u];
+uint8 * const «ssc.sscGeneral.sscNvmKey_Slot_Provision_State_FlagRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscNvmKey_Slot_Provision_State_FlagRef.nvMRamBlockDataAddress»;
+
+«ENDIF» «REM» end of isSecPSupport «ENDREM-»
+«IF ((Ssc_TxSecuredMessageCount(ssc.sscConfigSet.sscMessage) > 0) || (Ssc_RxSecuredMessageCount(ssc.sscConfigSet.sscMessage) > 0))-»
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscCountersNvmBlockRef.nvMRamBlockDataAddress»[ 8*(«Ssc_RxSecuredMessageList(ssc.sscConfigSet.sscMessage).size» + «Ssc_TxSecuredMessageCount(ssc.sscConfigSet.sscMessage)»)]= {0u};
+uint8 * const «ssc.sscGeneral.sscCountersNvmBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscCountersNvmBlockRef.nvMRamBlockDataAddress»;
+«ENDIF-»
+
+«IF (ssc.sscGeneral.sscAPSRKP_Support == true) -»
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscConfigSet.sscAPSRKP.sscNvMSecFeaturesReferences.sscNvMRootUpdateRecordBlockRef.nvMRamBlockDataAddress»[«ssc.sscConfigSet.sscAPSRKP.sscNvMSecFeaturesReferences.sscNvMRootUpdateRecordBlockRef.nvMNvBlockLength»u];
+uint8 * const «ssc.sscConfigSet.sscAPSRKP.sscNvMSecFeaturesReferences.sscNvMRootUpdateRecordBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscConfigSet.sscAPSRKP.sscNvMSecFeaturesReferences.sscNvMRootUpdateRecordBlockRef.nvMRamBlockDataAddress»;
+«ENDIF-»
+«IF (isSsc_WhitelistedRangeExisting(ssc.sscConfigSet))-»
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 1 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscNvmRMECBlockRef.nvMRamBlockDataAddress»[«ssc.sscGeneral.sscNvmRMECBlockRef.nvMNvBlockLength»u] ;
+uint8 * const «ssc.sscGeneral.sscNvmRMECBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscNvmRMECBlockRef.nvMRamBlockDataAddress»;
+«ENDIF-»
+«IF (isAdditionalAuthSupported(ssc.sscGeneral) == true)-»
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 2 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscNvmAddlAuthFlagBlockRef.nvMRamBlockDataAddress»[«ssc.sscGeneral.sscNvmAddlAuthFlagBlockRef.nvMNvBlockLength»u];
+uint8 * const «ssc.sscGeneral.sscNvmAddlAuthFlagBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscNvmAddlAuthFlagBlockRef.nvMRamBlockDataAddress»;
+«ENDIF-»
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 2 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscEncryptedSessionKeyNvmBlockRef.nvMRamBlockDataAddress»[«ssc.sscGeneral.sscEncryptedSessionKeyNvmBlockRef.nvMNvBlockLength»u];
+uint8 * const «ssc.sscGeneral.sscEncryptedSessionKeyNvmBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscEncryptedSessionKeyNvmBlockRef.nvMRamBlockDataAddress»;
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 2 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscEncryptedSessionKeyFlagNvmBlockRef.nvMRamBlockDataAddress»[«ssc.sscGeneral.sscEncryptedSessionKeyFlagNvmBlockRef.nvMNvBlockLength»u];
+uint8 * const «ssc.sscGeneral.sscEncryptedSessionKeyFlagNvmBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscEncryptedSessionKeyFlagNvmBlockRef.nvMRamBlockDataAddress»;
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 2 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscNvmBOCValidFlagBlockRef.nvMRamBlockDataAddress»[«ssc.sscGeneral.sscNvmBOCValidFlagBlockRef.nvMNvBlockLength»u] ;
+uint8 * const «ssc.sscGeneral.sscNvmBOCValidFlagBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscNvmBOCValidFlagBlockRef.nvMRamBlockDataAddress»;
+«IF (ssc.sscGeneral.sscNvmEcuIDBlockRef != null)-»
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 2 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscNvmEcuIDBlockRef.nvMRamBlockDataAddress»[«ssc.sscGeneral.sscNvmEcuIDBlockRef.nvMNvBlockLength»u] = {0xFF, 0xFF, 0xFF, 0xFF, 0xF0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+uint8 * const «ssc.sscGeneral.sscNvmEcuIDBlockRef.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscNvmEcuIDBlockRef.nvMRamBlockDataAddress»;
+«ENDIF-»
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 2 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscNvmInitialReflashFlag_Ref.nvMRamBlockDataAddress»[«ssc.sscGeneral.sscNvmInitialReflashFlag_Ref.nvMNvBlockLength»u];
+uint8 * const «ssc.sscGeneral.sscNvmInitialReflashFlag_Ref.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscNvmInitialReflashFlag_Ref.nvMRamBlockDataAddress»;
+/* PRQA S 1504 4 # This object can be used in other translation units and is defined here for template needs */
+/* PRQA S 3408 2 # The variable is declared in other modules */
+uint8 «ssc.sscGeneral.sscNvmInitialSecurityLevelPassed_Ref.nvMRamBlockDataAddress»[«ssc.sscGeneral.sscNvmInitialSecurityLevelPassed_Ref.nvMNvBlockLength»u];
+uint8 * const «ssc.sscGeneral.sscNvmInitialSecurityLevelPassed_Ref.nvMRamBlockDataAddress»_RamBlockPtr = «ssc.sscGeneral.sscNvmInitialSecurityLevelPassed_Ref.nvMRamBlockDataAddress»;
+
+
+«FOREACH Ssc_TxSecuredMessageList(ssc.sscConfigSet.sscMessage) AS msg-»
+/******************************************************************************
+ * Function name : Ssc_Rte_Cdata_MSG_MAC_STATUS_«msg.shortName»
+ * Description   : This function return the value of the message «msg.shortName» MSG_MAC_STATUS parameter.
+ * Parameter in  : none
+ * Parameter out : none
+ * Return value  : uint8
+ *****************************************************************************/
+/* PRQA S 1505 1 *//* It can be called in another functions in the future */
+FUNC(uint8, SUM_SSC_CODE) Ssc_Rte_CData_MSG_MAC_STATUS_«msg.shortName»(void)
+{
+    /*PRQA S 3469 4*/ /*Macros defined by the RTE */
+    return Rte_CData_MSG_MAC_STATUS_«msg.shortName»();
+}
+«ENDFOREACH-»
+
+/* [$Satisfies $SDD_SSC 438] */
+«FOREACH Ssc_RxSecuredMessageList(ssc.sscConfigSet.sscMessage) AS msg-»
+/******************************************************************************
+ * Function name : Ssc_Rte_Cdata_MSG_MAC_STATUS_«msg.shortName»
+ * Description   : This function return the value of the message «msg.shortName» MSG_MAC_STATUS parameter.
+ * Parameter in  : none
+ * Parameter out : none
+ * Return value  : uint8
+ *****************************************************************************/
+/*PRQA S 1505 5*/ /*Function for accessing the calibration parameter through the inline Rte call */
+/*PRQA S 3469 5*/ /*Macros defined by the RTE */
+FUNC(uint8, SUM_SSC_CODE) Ssc_Rte_CData_MSG_MAC_STATUS_«msg.shortName»(void)
+{
+    return Rte_CData_MSG_MAC_STATUS_«msg.shortName»();
+}
+«ENDFOREACH-»
+
+  «FOREACH Ssc_TxPNsList(ssc.sscConfigSet.sscPN) AS CurrentPN -»
+    «IF Ssc_NumberSecureTxMessagesinPN(CurrentPN) > 0 -»
+/* Authenticated Tx Messages associated to PN «CurrentPN.shortName» */
+/* PRQA S 1504 1 *//* It can be called in another functions in the future */
+const Ssc_PN_MsgList_Type Ssc_PN«CurrentPN.pNId.comMPncId»_TxMessageList[] =
+{
+      «FOREACH Ssc_TxSecureMessagesPNxList(CurrentPN.pNId.comMPncId, ssc.sscConfigSet.sscPN) AS Message -»
+    SSC_TxMessageId_«Message.shortName»,
+      «ENDFOREACH-»
+};
+    «ENDIF-»
+  «ENDFOREACH-»
+
+  «IF Ssc_NumberSecureTxPNs(ssc.sscConfigSet.sscPN) > 0 -»
+/* Access Functions for PN with authenticated Tx Messages */
+const Ssc_PN_Tx_Info_Type Ssc_PN_TxInformation[SSC_PCSM_NUMBER_PNS] =
+{
+    «FOREACH Ssc_TxPNsList(ssc.sscConfigSet.sscPN) AS CurrentPN -»
+      «IF Ssc_NumberSecureTxMessagesinPN(CurrentPN) > 0 -»
+    {
+        &Rte_DRead_RP_PNC_ActiveTxPDUEnable_PN_«CurrentPN.pNId.shortName»_TxPDUGroups,
+        Ssc_PN«CurrentPN.pNId.comMPncId»_TxMessageList,
+        «Ssc_NumberSecureTxMessagesinPN(CurrentPN)»u,
+        &Rte_IrvWrite_SUM_SSC_IVNA_Runnable_Ssc_Main_EIRV_«CurrentPN.shortName»_TransmittedPCSM,
+        &Rte_IrvRead_SUM_SSC_IVNA_Runnable_Ssc_Main_EIRV_«CurrentPN.shortName»_TransmittedPCSM
+    },
+      «ENDIF-»
+    «ENDFOREACH-»
+};
+  «ENDIF-»
+
+
+  «IF Ssc_NumberSecureTxPNs(ssc.sscConfigSet.sscPN) > 0 -»
+/* Access Functions for PN with authenticated Tx Messages */
+/* PRQA S 1533 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_PN_Tx_PSCM_InitStatus_Type Ssc_PN_PCSM_TxInfo_Init[SSC_PCSM_NUMBER_PNS] =
+{
+    «FOREACH Ssc_TxPNsList(ssc.sscConfigSet.sscPN) AS CurrentPN -»
+      «IF Ssc_NumberSecureTxMessagesinPN(CurrentPN) > 0 -»
+      {
+			«IF (ssc.sscGeneral.sscGenerateInitRunnable != false)-»
+        &Rte_IrvWrite_SUM_SSC_IVNA_Runnable_Ssc_Init_EIRV_«CurrentPN.shortName»_TransmittedPCSM,
+        &Rte_IrvRead_SUM_SSC_IVNA_Runnable_Ssc_Init_EIRV_«CurrentPN.shortName»_TransmittedPCSM
+			«ELSE-»
+        &Rte_IrvWrite_SUM_SSC_IVNA_Runnable_Ssc_Main_EIRV_«CurrentPN.shortName»_TransmittedPCSM,
+        &Rte_IrvRead_SUM_SSC_IVNA_Runnable_Ssc_Main_EIRV_«CurrentPN.shortName»_TransmittedPCSM
+			«ENDIF-»
+      },
+      «ENDIF-»
+    «ENDFOREACH-»
+};
+  «ENDIF-»
+
+/******************************************************************************
+* SSC Resynchronization of Active Counter on PN Activation
+* [$Satisfies $SDD_SSC 015] [$Satisfies $SDD_SSC 438]
+******************************************************************************/
+«IF ssc.sscGeneral.ssc_PN_Active_Counter_Resync == true -»
+  «FOREACH Ssc_RxPNsList_CAN(ssc.sscConfigSet.sscPN) AS CurrentPN -»
+    «IF Ssc_NumberSecureRxMessagesinPN(CurrentPN) > 0 -»
+/* Authenticated Rx Messages associated to PN «CurrentPN.shortName» */
+const Ssc_PN_MsgList_Type Ssc_PN«CurrentPN.pNId.comMPncId»_RxMessageList[] =
+{
+      «FOREACH Ssc_RxSecureMessagesPNxList(CurrentPN.pNId.comMPncId, ssc.sscConfigSet.sscPN) AS msg -»
+    SSC_RxMessageId_«msg.shortName»,
+      «ENDFOREACH-»
+};
+    «ENDIF-»
+  «ENDFOREACH-»
+  «IF Ssc_NumberSecureRxPNs(ssc.sscConfigSet.sscPN) > 0 -»
+/* Access Functions for PN with authenticated Rx Messages */
+const Ssc_PN_Rx_Info_Type Ssc_PN_RxInformation[SSC_RX_NUMBER_PNS] =
+{
+    «FOREACH Ssc_RxPNsList_CAN(ssc.sscConfigSet.sscPN) AS CurrentPN -»
+      «IF Ssc_NumberSecureRxMessagesinPN(CurrentPN) > 0 -»
+    {
+        &Rte_DRead_RP_PNC_ActiveRxPDUEnable_PN_«CurrentPN.pNId.shortName»_RxPDUGroups,
+        Ssc_PN«CurrentPN.pNId.comMPncId»_RxMessageList,
+        «Ssc_NumberSecureRxMessagesinPN(CurrentPN)»u
+    },
+      «ENDIF-»
+    «ENDFOREACH-»
+};
+  «ENDIF-»
+«ENDIF-»
+
+«IF (isSecPSupport(ssc.sscGeneral) == true) -»
+/* Access Functions for Channels */
+/* PRQA S 1533 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+CONST (FP_Rte_Read_DIAG_DisableNormalComm, SUM_SSC_CODE) Ssc_DisableNormalComm_Channels[SSC_NUMBER_CHANNELS] =
+{
+«FOREACH ssc.sscConfigSet.sscChannel.sscChannelRef AS CurrentChannel -»
+    &Rte_Read_RP_SSC_DIAG_DisableNormalComm_Ch«CurrentChannel.comMChannelId-»_NormalComMode,
+«ENDFOREACH-»
+};
+«ENDIF» «REM» end of isSecPSupport «ENDREM-»
+
+/*
+** Access Function Pointers for NVM Blocks.
+*/
+/* [$Satisfies $SDD_SSC 303] */
+«IF ((Ssc_TxSecuredMessageCount(ssc.sscConfigSet.sscMessage) > 0) || (Ssc_RxSecuredMessageCount(ssc.sscConfigSet.sscMessage) > 0))-»
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType ssc_NVMCountersBlock_FP =
+{
+    &«ssc.sscGeneral.sscCountersNvmBlockRef.nvMRamBlockDataAddress-»[0],
+    &Rte_Call_RP_NvMServiceCountersBlock_GetErrorStatus,
+    &Rte_Call_RP_NvMServiceCountersBlock_SetRamBlockStatus,
+    &Rte_Call_RP_NvMServiceCountersBlock_WriteBlock
+};
+«ENDIF-»
+«IF (isSecPSupport(ssc.sscGeneral) == true) -»
+/* [$Satisfies $SDD_SSC 305] */
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType Ssc_NVMShutdownStatus_FP =
+{
+    &«ssc.sscGeneral.sscNvmShutdownStateBlockRef.nvMRamBlockDataAddress»[0],
+    &Rte_Call_RP_NvMServiceCounterShutdownStatus_GetErrorStatus,
+    &Rte_Call_RP_NvMServiceCounterShutdownStatus_SetRamBlockStatus,
+    &Rte_Call_RP_NvMServiceCounterShutdownStatus_WriteBlock
+};
+
+/* [$Satisfies $SDD_SSC 306] */
+«IF (isIVMASupported(ssc.sscGeneral) == true) -»
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType Ssc_NVMECUProvisionStateFlag_FP =
+{
+    &«ssc.sscGeneral.sscNvmECU_Provision_State_FlagRef.nvMRamBlockDataAddress»[0],
+    &Rte_Call_RP_NvMService_EcuKeyProvisionStateFlag_GetErrorStatus,
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_EcuKeyProvisionStateFlag_WriteBlock
+};
+«ENDIF» «REM» end of isIVMASupported «ENDREM-»
+
+
+/* [$Satisfies $SDD_SSC 307] */
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType Ssc_NVMKeySlotProvisionFlags_FP =
+{
+    &«ssc.sscGeneral.sscNvmKey_Slot_Provision_State_FlagRef.nvMRamBlockDataAddress»[0],
+    &Rte_Call_RP_NvMService_KeySlotProvisionFlags_GetErrorStatus,
+    &Rte_Call_RP_NvMService_KeySlotProvisionFlags_SetRamBlockStatus,
+    &Rte_Call_RP_NvMService_KeySlotProvisionFlags_WriteBlock
+};
+«ENDIF» «REM» end of isSecPSupport «ENDREM-»
+
+«IF (ssc.sscGeneral.sscAPSRKP_Support == true)-»
+/* [$Satisfies $SDD_SSC 502] */
+/**
+ * @brief constant container with all references to the NvM API ad Data for
+ *        the Root Update Block Record
+ * @note  This block address shall be shared with Bootloader
+ */
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType SSC_NVM_RPuKBlock_FP =
+{
+    &«ssc.sscConfigSet.sscAPSRKP.sscNvMSecFeaturesReferences.sscNvMRootUpdateRecordBlockRef.nvMRamBlockDataAddress-»[0],
+    &Rte_Call_RP_NvMService_RPuKBlock_GetErrorStatus,
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_RPuKBlock_WriteBlock
+};
+
+«ENDIF-»
+
+«IF (isSscSBATV2Support(ssc.sscGeneral) == true) -»
+
+/**
+ * @brief constant container with all references to the NvM API ad Data for
+ *        Back Office Security Counter valid Flag
+ * @note  This block address shall be shared with Bootloader
+ */
+ /* PRQA S 1531,1533 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType SSC_NVM_SBIIgnitionCount_Block_FP =
+{
+    &«ssc.sscConfigSet.sscSBAT.sscNvmSBIIgnitionCountBlockRef.nvMRamBlockDataAddress-»[0],
+    &Rte_Call_RP_NvMService_SBIIgnitionCount_GetErrorStatus, // GetError
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_SBIIgnitionCount_WriteBlock // Write
+};
+
+/**
+ * @brief constant container with all references to the NvM API ad Data for
+ *        Back Office Security Counter valid Flag
+ * @note  This block address shall be shared with Bootloader
+ */
+ /* PRQA S 1531,1533 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType SSC_NVM_SBIStoreCount_Block_FP =
+{
+    &«ssc.sscConfigSet.sscSBAT.sscNvmSBIStoreCountBlockRef.nvMRamBlockDataAddress-»[0],
+    &Rte_Call_RP_NvMService_SBIStoreCount_GetErrorStatus, // GetError
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_SBIStoreCount_WriteBlock // Write
+};
+
+/**
+ * @brief constant container with all references to the NvM API ad Data for
+ *        Back Office Security Counter valid Flag
+ * @note  This block address shall be shared with Bootloader
+ */
+ /* PRQA S 1531,1533 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType SSC_NVM_SBINewSBAT_Block_FP =
+{
+    &«ssc.sscConfigSet.sscSBAT.sscNvmSBINewSBATBlockRef.nvMRamBlockDataAddress-»[0],
+    &Rte_Call_RP_NvMService_SBINewSBAT_GetErrorStatus, // GetError
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_SBINewSBAT_WriteBlock // Write
+};
+
+/**
+ * @brief constant container with all references to the NvM API ad Data for
+ *        Back Office Security Counter
+ * @note  This block address shall be shared with Bootloader
+ */
+/* [$Satisfies $SDD_SSC 518] */
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType ssc_NVM_SBIBO_Counter_Block_FP =
+{
+    &«ssc.sscGeneral.sscNvmSBIBOCntrBlockRef.nvMRamBlockDataAddress»[0],
+    &Rte_Call_RP_NvMService_SBIBOCntr_GetErrorStatus,
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_SBIBOCntr_WriteBlock
+};
+
+«IF (isSscSecureBootSupport(ssc.sscConfigSet) == false)-»
+/**
+ * @brief constant container with all references to the NvM API ad Data for
+ *        APP NBID Data
+ * @note  This block address shall be shared with Bootloader
+ */
+/* PRQA S 1531,1533 1 # The object is only used in the designated runnable but kept here for a better file organization. */
+const Ssc_GenericNvmAccessType SSC_NVM_APP_NBID_Block_FP =
+{
+    &«ssc.sscConfigSet.sscSBAT.sscNvmAppNBIDBlockRef.nvMRamBlockDataAddress»[0],
+    &Rte_Call_RP_NvMService_APP_NBID_GetErrorStatus,
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_APP_NBID_WriteBlock
+};
+«ENDIF-»
+«ENDIF-»
+
+«IF (isSscSBATV1orV2Support(ssc.sscGeneral) == true) -»
+/**
+ * @brief constant container with all references to the NvM API ad Data for
+ *        DID SBAT Data
+ * @note  This block address shall be shared with Bootloader
+ */
+/* PRQA S 1531 1 # The object is only used in the designated runnable but kept here for a better file organization. */
+const Ssc_GenericNvmAccessType SSC_NVM_SBAT_Block_FP =
+{
+    &«Ssc_SBAT_nvMRamBlockDataAddress(ssc)-»[0],
+    &Rte_Call_RP_NvMService_DID_SBAT_GetErrorStatus,
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_DID_SBAT_WriteBlock
+};
+
+/**
+ * @brief constant container with all references to the NvM API ad Data for
+ *        KEY NBID Data
+ * @note  This block address shall be shared with Bootloader
+ */
+/* PRQA S 1531,1533 1 # The object is only used in the designated runnable but kept here for a better file organization. */
+const Ssc_GenericNvmAccessType SSC_NVM_KEY_NBID_Block_FP =
+{
+    &«Ssc_SBATKeyNBID_nvMRamBlockDataAddress(ssc)-»[0],
+    &Rte_Call_RP_NvMService_KEY_NBID_GetErrorStatus,
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_KEY_NBID_WriteBlock
+};
+«ENDIF-»
+
+«IF (isSsc_WhitelistedRangeExisting(ssc.sscConfigSet))-»
+/* [$Satisfies $SDD_SSC 598] */
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType SSC_NVM_RMEC_Block_FP =
+{
+    &«ssc.sscGeneral.sscNvmRMECBlockRef.nvMRamBlockDataAddress»[0],
+    &Rte_Call_RP_NvMService_RMEC_GetErrorStatus,
+    &Rte_Call_RP_NvMService_RMEC_SetRamBlockStatus,
+    &Rte_Call_RP_NvMService_RMEC_WriteBlock
+};
+«ENDIF-»
+«IF (isAdditionalAuthSupported(ssc.sscGeneral) == true)-»
+
+/**
+ * @brief constant container with all references to the NvM API ad Data for
+ *        Additional Authentication Flag
+ * @note  This block address shall be shared with Bootloader
+ */
+/* [$Satisfies $SDD_SSC 518] */
+/* [$Satisfies $SDD_SSC 506] */
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType SSC_NVM_AddlAuth_Block_FP =
+{
+    &«ssc.sscGeneral.sscNvmAddlAuthFlagBlockRef.nvMRamBlockDataAddress-»[0],
+    &Rte_Call_RP_NvMService_AddlAuth_Flag_GetErrorStatus,
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_AddlAuth_Flag_WriteBlock
+};
+
+«ENDIF-»
+/* [$Satisfies $SDD_SSC 152] */
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType SSC_NVMEncryptedSessionKey_FP =
+{
+    &«ssc.sscGeneral.sscEncryptedSessionKeyNvmBlockRef.nvMRamBlockDataAddress»[0],
+    &Rte_Call_RP_NvMService_EncryptedSessionKey_GetErrorStatus,
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_EncryptedSessionKey_WriteBlock
+};
+
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType SSC_NVMIsEncryptedSessionKeyWritten_FP =
+{
+    &«ssc.sscGeneral.sscEncryptedSessionKeyFlagNvmBlockRef.nvMRamBlockDataAddress»[0],
+    &Rte_Call_RP_NvMService_EncryptedSessionKeyFlag_GetErrorStatus,
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_EncryptedSessionKeyFlag_WriteBlock
+};
+«IF ((isSscSBATV2Support(ssc.sscGeneral) == true)  || (isAdditionalAuthSupported(ssc.sscGeneral) == true))-»
+/**
+ * @brief constant container with all references to the NvM API ad Data for
+ *        Back Office Security Counter valid Flag
+ * @note  This block address shall be shared with Bootloader
+ */
+ /* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType SSC_NVM_SBIBOSecCounterValid_Block_FP =
+{
+    &«ssc.sscGeneral.sscNvmBOCValidFlagBlockRef.nvMRamBlockDataAddress-»[0],
+    &Rte_Call_RP_NvMService_SBIBOSecCounterValid_GetErrorStatus,
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_SBIBOSecCounterValid_WriteBlock
+};
+«ENDIF-»
+«IF (ssc.sscGeneral.sscNvmEcuIDBlockRef != null)-»
+/* [$Satisfies $SDD_SSC 309] */
+/* PRQA S 1533 2 # The object is referred in one function but the possibility if the scope of the object needs to be visible outside of the file */
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType Ssc_NVMECUID_FP =
+{
+    &«ssc.sscGeneral.sscNvmEcuIDBlockRef.nvMRamBlockDataAddress»[0],
+    &Rte_Call_RP_NvMService_EcuID_GetErrorStatus,
+    NULL_PTR,
+    NULL_PTR
+};
+
+«ENDIF-»
+
+/* [$Satisfies $SDD_SSC 310] */
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType Ssc_NVMInitialReflashFlag_FP =
+{
+    &«ssc.sscGeneral.sscNvmInitialReflashFlag_Ref.nvMRamBlockDataAddress»[0],
+    &Rte_Call_RP_NvMService_InitialReflashFlag_GetErrorStatus,
+    NULL_PTR,
+    Rte_Call_RP_NvMService_InitialReflashFlag_WriteBlock
+};
+/* [$Satisfies $SDD_SSC 311] */
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_GenericNvmAccessType Ssc_NVMInitialSecurityLevelPassed_FP =
+{
+    &«ssc.sscGeneral.sscNvmInitialSecurityLevelPassed_Ref.nvMRamBlockDataAddress»[0],
+    &Rte_Call_RP_NvMService_InitialSecurityLevelPassed_GetErrorStatus,
+    NULL_PTR,
+    &Rte_Call_RP_NvMService_InitialSecurityLevelPassed_WriteBlock
+};
+/**
+ * @}
+ */
+/* [$Satisfies $SDD_SSC 438] */
+/* MACT */
+«IF Ssc_SecuredMessageCount(ssc.sscConfigSet.sscMessage) > 0-»
+
+«FOREACH Ssc_SecuredSecOCList_nonSOMEIP(ssc.sscConfigSet.sscMessage) AS secOCEntry-»
+	«FOREACH ssc.sscConfigSet.sscMessage.select(e|e.sscSecOCRef==secOCEntry) AS entry ITERATOR i-»
+		«IF i.counter0==0-»
+/* PRQA S 1504 9 *//* It can be called in another functions in the future */
+const Ssc_MACTVariableFieldsType Ssc_VariableFieldsCollection_«secOCEntry.shortName-»[SSC_NUM_OF_MACT_SUBENTRIES_«secOCEntry.shortName-»] =
+{
+	«FOREACH entry.sscMessageInfo AS entryBis-»
+	{
+		/* EntryEnabled */
+		&Ssc_Rte_CData_«SscMACTEntryCalibrationName(entry, entryBis)»,
+		/* KeySlotNo */
+		«entryBis.sscKeySlotNumber»u,
+	},
+	«ENDFOREACH-»
+};
+		«ENDIF-»
+	«ENDFOREACH-»
+«ENDFOREACH-»
+
+«FOREACH Ssc_SecuredMsgList_SOMEIP(ssc.sscConfigSet.sscMessage) AS NodeEntry-»
+/* PRQA S 1504 9 *//* It can be called in another functions in the future */
+const Ssc_MACTVariableFieldsType Ssc_VariableFieldsCollection_«NodeEntry.shortName-»[SSC_NUM_OF_MACT_SUBENTRIES_«NodeEntry.shortName-»] =
+{
+	«FOREACH NodeEntry.sscMessageInfo AS entryBis-»
+	{
+		/* EntryEnabled */
+		&Ssc_Rte_CData_«SscMACTEntryCalibrationName(NodeEntry, entryBis)»,
+		/* KeySlotNo */
+		«entryBis.sscKeySlotNumber»u,
+	},
+	«ENDFOREACH-»
+};
+«ENDFOREACH-»
+
+/* [$Satisfies $SDD_SSC 438] */
+const Ssc_MACTType Ssc_Message_Configuration_Table =
+{
+    SSC_NUM_OF_MACT_ENTRIES,
+    {
+«REM»Received Messages non-Service Protocol«ENDREM-»
+		«FOREACH Ssc_TypedSecuredSecOCList_nonSOMEIP(ssc.sscConfigSet.sscMessage, "Rx") AS SecOCEntry-»
+			«FOREACH ssc.sscConfigSet.sscMessage.select(e|e.sscSecOCRef==SecOCEntry) AS entry ITERATOR i-»
+				«IF i.counter0==0-»
+			/* Non-Service Protocol RX message: «entry.shortName»"*/
+			{
+				/* AuthenticationId - Big Endian */
+				«entry.sscAuthenticationId»,
+				/* FcntLen */
+				«entry.sscSecOCRef.secOCFreshnessValueTruncLength»u,
+				/* CounterId */
+			«IF (entry.sscSecOCRef.secOCFreshnessValueTruncLength == 64)-»
+				«REM»When full freshness counter (64 bits) is used, PCSM is not needed. So, PCSM authentication ID is zero.«ENDREM-»
+				{0x00u, 0x00u, 0x00u, 0x00u, 0x00u},
+			«ELSE-»
+				{0x«entry.sscCounterSyncMsg.sscCounterIdByte4.ZeroPaddedByte()», 0x«entry.sscCounterSyncMsg.sscCounterIdByte3.ZeroPaddedByte()», 0x«entry.sscCounterSyncMsg.sscCounterIdByte2.ZeroPaddedByte()», 0x«entry.sscCounterSyncMsg.sscCounterIdByte1.ZeroPaddedByte()», 0x«entry.sscCounterSyncMsg.sscCounterIdByte0.ZeroPaddedByte()»},
+			«ENDIF-»
+				/* SecurityFlags */
+				0x«entry.sscSecurityFlags.ZeroPaddedByte()»,
+				/* VariableFieldsCollection */
+				{
+					/* VariableFieldsNumber */
+					«entry.sscMessageInfo.size-»u,
+					/* VariableFields */
+					Ssc_VariableFieldsCollection_«SecOCEntry.shortName-»,
+				},
+				/* Acceptance Window supported or not, if FALSE means that AW not supported. */
+				«IF (entry.sscSecOCRxAcceptanceWindow == null)-»
+				FALSE,
+				«ELSE-»
+				TRUE,
+				«ENDIF-»
+			},
+				«ENDIF-»
+			«ENDFOREACH-»
+		«ENDFOREACH-»
+«REM»Received Messages Service Protocol«ENDREM-»
+		«FOREACH Ssc_TypedSecuredMsgList_SOMEIP(ssc.sscConfigSet.sscMessage, "Rx") AS NodeEntry-»
+			/* Service Protocol RX Node: «NodeEntry.shortName»"*/
+			{
+				/* AuthenticationId - Big Endian */
+				«NodeEntry.sscAuthenticationId»,
+				/* FcntLen */
+				64u,
+				/* CounterId */
+				«REM»When full freshness counter (64 bits) is used, PCSM is not needed. So, PCSM authentication ID is zero.«ENDREM-»
+				{0x00u, 0x00u, 0x00u, 0x00u, 0x00u},
+				/* SecurityFlags */
+				0x«NodeEntry.sscSecurityFlags.ZeroPaddedByte()»,
+				/* VariableFieldsCollection */
+				{
+					/* VariableFieldsNumber */
+					«NodeEntry.sscMessageInfo.size-»u,
+					/* VariableFields */
+					Ssc_VariableFieldsCollection_«NodeEntry.shortName-»,
+				},
+				/* Acceptance Window supported or not, if FALSE means that AW not supported. */
+				«IF (NodeEntry.sscSecOCRxAcceptanceWindow == null)-»
+				FALSE,
+				«ELSE-»
+				TRUE,
+				«ENDIF-»
+			},
+		«ENDFOREACH-»
+«REM»Transmitted Messages non-Service Protocol«ENDREM-»
+		«FOREACH Ssc_TypedSecuredSecOCList_nonSOMEIP(ssc.sscConfigSet.sscMessage, "Tx") AS SecOCEntry-»
+			«FOREACH ssc.sscConfigSet.sscMessage.select(e|e.sscSecOCRef==SecOCEntry) AS entry ITERATOR i-»
+				«IF i.counter0==0-»
+			/* Non-Service Protocol TX message: «entry.shortName»"*/
+			{
+				/* AuthenticationId - Big Endian */
+				«entry.sscAuthenticationId»,
+				/* FcntLen */
+				«entry.sscSecOCRef.secOCFreshnessValueTruncLength»u,
+				/* CounterId */
+			«IF (entry.sscSecOCRef.secOCFreshnessValueTruncLength == 64)-»
+				«REM»When full freshness counter (64 bits) is used, PCSM is not needed. So, PCSM authentication ID is zero.«ENDREM-»
+				{0x00u, 0x00u, 0x00u, 0x00u, 0x00u},
+			«ELSE-»
+				{0x«entry.sscCounterSyncMsg.sscCounterIdByte4.ZeroPaddedByte()», 0x«entry.sscCounterSyncMsg.sscCounterIdByte3.ZeroPaddedByte()», 0x«entry.sscCounterSyncMsg.sscCounterIdByte2.ZeroPaddedByte()», 0x«entry.sscCounterSyncMsg.sscCounterIdByte1.ZeroPaddedByte()», 0x«entry.sscCounterSyncMsg.sscCounterIdByte0.ZeroPaddedByte()»},
+			«ENDIF-»
+				/* SecurityFlags */
+				0x«entry.sscSecurityFlags.ZeroPaddedByte()»,
+				/* VariableFieldsCollection */
+				{
+					/* VariableFieldsNumber */
+					«entry.sscMessageInfo.size-»u,
+					/* VariableFields */
+					Ssc_VariableFieldsCollection_«SecOCEntry.shortName-»,
+				},
+				/* Acceptance Window supported or not, if FALSE means that AW not supported. */
+				«IF (entry.sscSecOCRxAcceptanceWindow == null)-»
+				FALSE,
+				«ELSE-»
+				TRUE,
+				«ENDIF-»
+			},
+				«ENDIF-»
+			«ENDFOREACH-»
+		«ENDFOREACH-»
+«REM»Transmitted Messages Service Protocol«ENDREM-»
+		«FOREACH Ssc_TypedSecuredMsgList_SOMEIP(ssc.sscConfigSet.sscMessage, "Tx") AS NodeEntry-»
+			/* Service Protocol TX Node: «NodeEntry.shortName»"*/
+			{
+				/* AuthenticationId - Big Endian */
+				«NodeEntry.sscAuthenticationId»,
+				/* FcntLen */
+				64u,
+				/* CounterId */
+				«REM»When full freshness counter (64 bits) is used, PCSM is not needed. So, PCSM authentication ID is zero.«ENDREM-»
+				{0x00u, 0x00u, 0x00u, 0x00u, 0x00u},
+				/* SecurityFlags */
+				0x«NodeEntry.sscSecurityFlags.ZeroPaddedByte()»,
+				/* VariableFieldsCollection */
+				{
+					/* VariableFieldsNumber */
+					«NodeEntry.sscMessageInfo.size-»u,
+					/* VariableFields */
+					Ssc_VariableFieldsCollection_«NodeEntry.shortName-»,
+				},
+				/* Acceptance Window supported or not, if FALSE means that AW not supported. */
+				«IF (NodeEntry.sscSecOCRxAcceptanceWindow == null)-»
+				FALSE,
+				«ELSE-»
+				TRUE,
+				«ENDIF-»
+			},
+		«ENDFOREACH-»
+    }
+};
+
+
+const Ssc_MACT_MessageConfigurationType Ssc_MACT_MessageConfiguration[SSC_NUM_OF_MACT_ENTRIES] =
+{
+/* [$Satisfies $SDD_SSC 438] */
+«FOREACH Ssc_RxSecuredMsgList_nonSOMEIP(ssc.sscConfigSet.sscMessage) AS entry-»
+	{FALSE, SSC_RxMessageId_«entry.shortName-»},
+«ENDFOREACH-»
+«FOREACH Ssc_RxSecuredMsgList_SOMEIP(ssc.sscConfigSet.sscMessage) AS entry-»
+	{FALSE, SSC_RxMessageId_«entry.shortName-»},
+«ENDFOREACH-»
+«FOREACH Ssc_TxSecuredMsgList_nonSOMEIP(ssc.sscConfigSet.sscMessage) AS entry-»
+    {TRUE, SSC_TxMessageId_«entry.shortName-»},
+«ENDFOREACH-»
+«FOREACH Ssc_TxSecuredMsgList_SOMEIP(ssc.sscConfigSet.sscMessage) AS entry-»
+    {TRUE, SSC_TxMessageId_«entry.shortName-»},
+«ENDFOREACH-»
+};
+«ENDIF-»
+
+/* [$Satisfies $SDD_SSC 438] */
+«FOREACH Ssc_RxSecuredMsgList_nonSOMEIP(ssc.sscConfigSet.sscMessage) AS entry-»
+/* PRQA S 1504 9 *//* It can be called in another functions in the future */
+CONST (FP_SUM_SSC_IVNA_PN_DTC_Allowed_DTC_Allowed, RTE_CODE) SSC_PNC_DTC_Allowed_«entry.shortName»[]=
+{
+    «FOREACH Ssc_PNsListWithRxMessage(ssc.sscConfigSet.sscPN, entry) AS pn-»
+    &Rte_Read_RP_SUM_PNC_PN_DTC_Allowed_«pn.pNId.shortName»_DTC_Allowed,
+    «ENDFOREACH-»
+};
+«ENDFOREACH-»
+
+/*
+** TX Message Configuration.
+*/
+#if (SSC_NUM_TX_SECURED_MESSAGES > 0)
+
+/* [$Satisfies $SDD_SSC 527] */
+const Ssc_TxMessageConfig_Type Ssc_TxMessage_Configuration[SSC_NUM_TX_SECURED_MESSAGES] =
+{
+«FOREACH Ssc_TxSecuredMsgList_nonSOMEIP(ssc.sscConfigSet.sscMessage) AS msg ITERATOR i-»
+  {
+		/* Non-Service Protocol TX message: «msg.shortName»*/
+        /* [$Satisfies $SDD_SSC 527] */
+        /* Freshness ID Value */
+		«msg.sscSecOCRef.secOCFreshnessValueId -»u,
+        /* [$Satisfies $SDD_SSC 303] [$Satisfies $SDD_SSC 554] */
+        (uint8*)&«ssc.sscGeneral.sscCountersNvmBlockRef.nvMRamBlockDataAddress-»[«(Ssc_RxSecuredMessageList(ssc.sscConfigSet.sscMessage).size+i.counter0)*8-»],
+		&Rte_Read_RP_SSFM_SSC_SUM_C_Disable_Tx_«msg.sscSecOCRef.shortName»_C_Disable,
+		&Ssc_AtLeastOneActivePn_«msg.shortName-»,
+«IF (msg.sscSecOCRef.secOCFreshnessValueTruncLength < 64)-»
+        «(msg.sscCounterSyncMsg != null) ? "&Rte_Write_PP_"+msg.sscCounterSyncMsg.shortName+"_TxCounterSync_CounterSync" : "NULL_PTR"-»,
+        SSC_PCSM_SEND_TIMEOUT_«msg.shortName»,
+«ELSE-»
+        «REM»When full freshness counter (64 bits) is used, PCSM is not needed.«ENDREM-»
+        NULL_PTR,
+        0u,
+«ENDIF-»
+        &(Ssc_Message_Configuration_Table.Entries[« (Ssc_RxSecuredMessageList(ssc.sscConfigSet.sscMessage).size)+i.counter0 -»]),
+        «(msg.sscCounterSyncMsg != null && msg.sscSecOCRef.secOCFreshnessValueTruncLength < 64) ? "ComConf_ComIPdu_"+msg.sscCounterSyncMsg.sscCounterIpduRef.shortName : "0xFFFFu"»,
+        «msg.sscMessageInfo.get(0).sscCsmJobRef.csmJobId»u
+
+  },
+«ENDFOREACH-»
+
+«FOREACH Ssc_TxSecuredMsgList_SOMEIP(ssc.sscConfigSet.sscMessage) AS msg ITERATOR i-»
+  {
+	    /* Service Protocol TX Node: «msg.shortName»*/
+        /* [$Satisfies $SDD_SSC 527] */
+        /* Freshness ID Value: Not used. For service-based traffic, the FVID is provided directly by SecOC at runtime.*/
+        100u,
+        /* [$Satisfies $SDD_SSC 303] [$Satisfies $SDD_SSC 555] */
+        (uint8*)&«ssc.sscGeneral.sscCountersNvmBlockRef.nvMRamBlockDataAddress-»[«((Ssc_RxSecuredMessageList(ssc.sscConfigSet.sscMessage).size + Ssc_TxSecuredMsgList_nonSOMEIP(ssc.sscConfigSet.sscMessage).size)+i.counter0)*8-»],
+        NULL_PTR,
+        NULL_PTR,
+		NULL_PTR,
+		0u,
+        &(Ssc_Message_Configuration_Table.Entries[«((Ssc_RxSecuredMessageList(ssc.sscConfigSet.sscMessage).size + Ssc_TxSecuredMsgList_nonSOMEIP(ssc.sscConfigSet.sscMessage).size)+i.counter0)-»]),
+		0xFFFFu,
+        «msg.sscMessageInfo.get(0).sscCsmJobRef.csmJobId»u
+  },
+«ENDFOREACH-»
+};
+
+#endif
+
+«IF Ssc_RxSecuredMessageCount(ssc.sscConfigSet.sscMessage) > 0-»
+/*
+** RX Message Configuration.
+*/
+
+/*
+* Array with the DTC enable flag related to PNs status for each Rx Message
+*[$Satisfies $SDD_SSC 420] [$Satisfies $SDD_SSC 421]
+*/
+boolean Ssc_PN_DTC_Enabled_Flags[SSC_NUM_RX_SECURED_MESSAGES]={0u};
+
+/* [$Satisfies $SDD_SSC 438] */
+«FOREACH Ssc_RxSecuredSecOCList_nonSOMEIP(ssc.sscConfigSet.sscMessage) AS secOCEntry ITERATOR i-»
+	«FOREACH ssc.sscConfigSet.sscMessage.select(e|e.sscSecOCRef==secOCEntry) AS message ITERATOR j-»
+	  «IF j.counter0==0-»
+/* PRQA S 1504 1 *//*  This object will be used in a struct and in different files */
+const Ssc_RxMessageConfig_SubConfig_Type Ssc_RxMessageSubConfig_«secOCEntry.shortName-»[«message.sscMessageInfo.size-»] =
+{
+	«FOREACH message.sscMessageInfo AS msg-»
+    {
+		&Rte_Send_PP_SSC_E_KeySlotVerify«msg.sscKeySlotNumber»_E_KeySlotVerify,
+		«msg.sscCsmJobRef.csmJobId»u
+    },
+    «ENDFOREACH-»
+};
+      «ENDIF -»
+	«ENDFOREACH-»
+«ENDFOREACH-»
+
+«FOREACH Ssc_RxSecuredMsgList_SOMEIP(ssc.sscConfigSet.sscMessage) AS NodeEntry ITERATOR i-»
+/* PRQA S 1504 1 *//*  This object will be used in a struct and in different files */
+const Ssc_RxMessageConfig_SubConfig_Type Ssc_RxMessageSubConfig_«NodeEntry.shortName-»[«NodeEntry.sscMessageInfo.size-»] =
+{
+	«FOREACH NodeEntry.sscMessageInfo AS msg-»
+    {
+		&Rte_Send_PP_SSC_E_KeySlotVerify«msg.sscKeySlotNumber»_E_KeySlotVerify,
+		«msg.sscCsmJobRef.csmJobId»u
+    },
+    «ENDFOREACH-»
+};
+«ENDFOREACH-»
+
+/* [$Satisfies $SDD_SSC 438] */
+const Ssc_RxMessageConfig_Type Ssc_RxMessage_Configuration[SSC_NUM_RX_SECURED_MESSAGES] =
+{
+«FOREACH Ssc_RxSecuredSecOCList_nonSOMEIP(ssc.sscConfigSet.sscMessage) AS secOCEntry ITERATOR i-»
+	«FOREACH ssc.sscConfigSet.sscMessage.select(e|e.sscSecOCRef==secOCEntry) AS msg ITERATOR j-»
+		«IF j.counter0==0-»
+	/* Non-Service Protocol RX message: «msg.shortName»*/
+    {
+        /* [$Satisfies $SDD_SSC 527] */
+        /* Freshness ID Value */
+        «msg.sscSecOCRef.secOCFreshnessValueId -»,
+        /* [$Satisfies $SDD_SSC 445] [$Satisfies $SDD_SSC 446] */
+        &Rte_Write_PP_SSC_E_SecureMessageMonitoringEvents_«msg.shortName»_SOHMonitor_E_ErrorEvent,
+    /* [$Satisfies $SDD_SSC 304] [$Satisfies $SDD_SSC 554] */
+        (uint8*)&«ssc.sscGeneral.sscCountersNvmBlockRef.nvMRamBlockDataAddress-»[«(i.counter0*8)-»],
+        &(Ssc_Message_Configuration_Table.Entries[«i.counter0-»]),
+        «Ssc_PNsListSizeForMessage(ssc.sscConfigSet.sscPN, msg)»u,
+	    &SSC_PNC_DTC_Allowed_«msg.shortName»[0],
+		/* Sub-config parameters */
+		{
+			«msg.sscMessageInfo.size-»u,
+			Ssc_RxMessageSubConfig_«msg.sscSecOCRef.shortName-»,
+		},
+		/* Send data TRUE/FALSE to SSFM whether message authentication should be bypassed  */
+		&Rte_Write_PP_SSC_SSFM_«msg.shortName»_MacVeriBypassed_MACAuthEnabled
+    },
+	  «ENDIF -»
+    «ENDFOREACH-»
+«ENDFOREACH-»
+
+«FOREACH Ssc_RxSecuredMsgList_SOMEIP(ssc.sscConfigSet.sscMessage) AS NodeEntry ITERATOR i-»
+	/* Service Protocol RX Node: «NodeEntry.shortName»*/
+    {
+        /* [$Satisfies $SDD_SSC 527] */
+        /* Freshness ID Value: Not used. For service-based traffic, the FVID is provided directly by SecOC at runtime. */
+        (FreshnessValueID_Type) 0x00u,
+        /* [$Satisfies $SDD_SSC 445] [$Satisfies $SDD_SSC 446] */
+        &Rte_Write_PP_SSC_E_SecureMessageMonitoringEvents_«NodeEntry.shortName»_SOHMonitor_E_ErrorEvent,
+    	/* [$Satisfies $SDD_SSC 304] [$Satisfies $SDD_SSC 555] */
+        (uint8*)&«ssc.sscGeneral.sscCountersNvmBlockRef.nvMRamBlockDataAddress-»[«(Ssc_RxSecuredSecOCList_nonSOMEIP(ssc.sscConfigSet.sscMessage).size+i.counter0)*8-»],
+        &(Ssc_Message_Configuration_Table.Entries[«(Ssc_RxSecuredSecOCList_nonSOMEIP(ssc.sscConfigSet.sscMessage).size+i.counter0)-»]),
+        «IF Ssc_RxSecuredMsgList_nonSOMEIP(ssc.sscConfigSet.sscMessage).size > 0-»
+        0x00u,
+	    NULL_PTR,
+	    «ENDIF-»
+		/* Sub-config parameters */
+		{
+			«NodeEntry.sscMessageInfo.size-»u,
+			Ssc_RxMessageSubConfig_«NodeEntry.shortName-»,
+		},
+		/* Send data TRUE/FALSE to SSFM whether message authentication should be bypassed  */
+		&Rte_Write_PP_SSC_SSFM_«NodeEntry.shortName»_MacVeriBypassed_MACAuthEnabled
+    },
+«ENDFOREACH-»
+};
+
+«ENDIF -»
+
+/* Bit mask array for KSPS Flags based on NOKSS */
+/* PRQA S 1533 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const uint8 Ssc_Key_Slot_Provision_All_Keys_Mask[SSC_KSPS_FLAGS_BYTE_SIZE] =
+{
+«FOREACH 1.upTo(ssc.sscGeneral.sscNumberOfKeySlotsSupported / 8) AS CurrentByte -»
+    0xFFu,
+«ENDFOREACH-»
+    0x«KSPSFLastByteMask((ssc.sscGeneral.sscNumberOfKeySlotsSupported - 1).RemainderOf(8))»u,
+«FOREACH 1.upTo(31 - (ssc.sscGeneral.sscNumberOfKeySlotsSupported / 8)) AS CurrentByte -»
+    0x00u,
+«ENDFOREACH-»
+};
+«IF (ssc.sscConfigSet.sscMemoryRange.size > 0)-»
+
+  «IF (Ssc_DefaultRangesCount(ssc.sscConfigSet) > 0)-»
+/* PRQA S 1533 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_AddressRange_Type Ssc_DefaultMemoryRanges[SSC_NUMBER_DEFAULT_RANGES] =
+{
+    «FOREACH Ssc_DefaultRangesList(ssc.sscConfigSet) AS CurrentRange -»
+    {
+    	/* PRQA S 0306 2 */ /* <Deviation: rule_11.6_0306 */
+        (uint8 *)«CurrentRange.sscMemoryRangeStart.matches("0x[0-9a-fA-F]+") ? CurrentRange.sscMemoryRangeStart + "u" : "&" + CurrentRange.sscMemoryRangeStart»,
+        (uint8 *)«CurrentRange.sscMemoryRangeEnd.matches("0x[0-9a-fA-F]+") ? CurrentRange.sscMemoryRangeEnd + "u" : "&" + CurrentRange.sscMemoryRangeEnd»
+    },
+    «ENDFOREACH-»
+};
+  «ENDIF-»
+
+  «IF (Ssc_UnlockRangesCount(ssc.sscConfigSet) > 0)-»
+/* PRQA S 1533 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_AddressRange_Type Ssc_UnlockMemoryRanges[SSC_NUMBER_UNLOCK_RANGES] =
+{
+    «FOREACH Ssc_UnlockRangesList(ssc.sscConfigSet) AS CurrentRange -»
+    {
+    	/* PRQA S 0306 2 */ /* <Deviation: rule_11.6_0306 */
+        (uint8 *)«CurrentRange.sscMemoryRangeStart.matches("0x[0-9a-fA-F]+") ? CurrentRange.sscMemoryRangeStart + "u" : "&" + CurrentRange.sscMemoryRangeStart»,
+        (uint8 *)«CurrentRange.sscMemoryRangeEnd.matches("0x[0-9a-fA-F]+") ? CurrentRange.sscMemoryRangeEnd + "u" : "&" + CurrentRange.sscMemoryRangeEnd»
+    },
+    «ENDFOREACH-»
+};
+  «ENDIF-»
+
+  «IF (Ssc_WhitelistedRangesCount(ssc.sscConfigSet) > 0)-»
+/* PRQA S 1533 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const Ssc_AddressRange_Type Ssc_WhitelistedMemoryRanges[SSC_NUMBER_WHITELISTED_RANGES] =
+{
+    «FOREACH Ssc_WhitelistedRangesList(ssc.sscConfigSet) AS CurrentRange -»
+    {
+    	/* PRQA S 0306 2 */ /* <Deviation: rule_11.6_0306 */
+        (uint8 *)«CurrentRange.sscMemoryRangeStart.matches("0x[0-9a-fA-F]+") ? CurrentRange.sscMemoryRangeStart + "u" : "&" + CurrentRange.sscMemoryRangeStart»,
+        (uint8 *)«CurrentRange.sscMemoryRangeEnd.matches("0x[0-9a-fA-F]+") ? CurrentRange.sscMemoryRangeEnd + "u" : "&" + CurrentRange.sscMemoryRangeEnd»
+    },
+    «ENDFOREACH-»
+};
+  «ENDIF-»
+
+«ENDIF-»
+
+#if ((SSC_NUM_RX_SECURED_MESSAGES+SSC_NUM_TX_SECURED_MESSAGES) > 0u)
+const MAC_MSG_CAL_Table_Type MAC_MSG_CAL=
+{
+
+  «Ssc_RxSecuredMessageCount(this.ssc.sscConfigSet.sscMessage)+Ssc_TxSecuredMessageCount(this.ssc.sscConfigSet.sscMessage)»,
+  {
+  «FOREACH Ssc_RxSecuredMsgList_nonSOMEIP(ssc.sscConfigSet.sscMessage) AS msg ITERATOR i-»
+        {«msg.sscAuthenticationId», &Ssc_Rte_CData_MSG_MAC_STATUS_«msg.shortName»},
+  «ENDFOREACH-»
+  «FOREACH Ssc_RxSecuredMsgList_SOMEIP(ssc.sscConfigSet.sscMessage) AS msg ITERATOR i-»
+        {«msg.sscAuthenticationId», &Ssc_Rte_CData_MSG_MAC_STATUS_«msg.shortName»},
+  «ENDFOREACH-»
+  «FOREACH Ssc_TxSecuredMsgList_nonSOMEIP(ssc.sscConfigSet.sscMessage) AS msg ITERATOR i-»
+        {«msg.sscAuthenticationId», &Ssc_Rte_CData_MSG_MAC_STATUS_«msg.shortName»},
+  «ENDFOREACH-»
+  «FOREACH Ssc_TxSecuredMsgList_SOMEIP(ssc.sscConfigSet.sscMessage) AS msg ITERATOR i-»
+        {«msg.sscAuthenticationId», &Ssc_Rte_CData_MSG_MAC_STATUS_«msg.shortName»},
+  «ENDFOREACH-»
+  }
+
+};
+#endif
+
+«IF (isExistSscMsg_ServiceBased(ssc.sscConfigSet.sscMessage) == true)-»
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+Ssc_ServiceInfo_Type Ssc_SDService_Configuration[SSC_NUM_SD_SERVICES] =
+{
+	/* Client Services Info*/
+«FOREACH sd.sdConfig.sdInstance.sdClientService AS clientService-»
+  {
+      /* ServiceID */
+      «clientService.sdClientServiceId -»,
+      /*DtcAllowed provided by SPM. Defaul value set to FALSE*/
+      FALSE,
+  },
+«ENDFOREACH-»
+	/* Server Services Info*/
+«FOREACH sd.sdConfig.sdInstance.sdServerService AS serverService SEPARATOR ","-»
+  {
+      /* ServiceID */
+      «serverService.sdServerServiceId -»,
+      /*DtcAllowed provided by SPM. Defaul value set to FALSE*/
+      FALSE,
+  }
+«ENDFOREACH-»
+};
+«ENDIF -»
+
+«IF Ssc_RxSecuredMsg_SOMEIP_Count(ssc.sscConfigSet.sscMessage) > 0-»
+/*
+ ******************************************************************************
+ * Configurations for Acceptance Window.
+ ******************************************************************************
+ */
+  /* [$Satisfies $SDD_SSC 562] */
+/* PRQA S 1531 4 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+/* PRQA S 1533 8 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+Ssc_AWFreshnessValueInfo_Type Ssc_RxServiceMsg_RecordHighestFVSeen_Config[SSC_NUM_RX_SECURED_MESSAGES_SERVICEBASED] =
+{
+    /* Client Services Info*/
+«FOREACH Ssc_RxSecuredMsgList_SOMEIP(ssc.sscConfigSet.sscMessage) AS msg ITERATOR n-»
+    {
+        /* Freshness Value ID */
+        «msg.sscAuthenticationId»,
+        /* Acceptance Window size, if 0x00 means that AW not supported.*/
+		«IF (msg.sscSecOCRxAcceptanceWindow == null)-»
+		0x00,
+		«ELSE-»
+        «msg.sscSecOCRxAcceptanceWindow»,
+		«ENDIF-»
+        /* Initial Highest FV Seen */
+        0,
+		/* Acceptance Window mask based on configured AW */
+		{0x00U, 0x00U},
+    },
+«ENDFOREACH-»
+};
+«ENDIF»
+
+«IF (ssc.sscGeneral.sscAPSRKP_Support == true) -»
+/*APSRKP: Variables containing the start memory address of CysInfoBlocks and APSRKP Boot Info Block Default Root Public Key Region0*/
+/* PRQA S 1533 ++ */ /*The object is currently referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+/* PRQA S 0306 ++ */ /*they are assigning to the address memory, this is common in embedded programming */
+const volatile Ssc_APSRKP_StartAddress_Type Ssc_APSRKP_StartMemoryAddress =
+{
+	(Ssc_CysInfoBlock_Type *) CysInfoBlockA_Adress,
+	(Ssc_CysInfoBlock_Type *) CysInfoBlockB_Adress,
+	(uint8 *) DefaultRootPublicKeyRegion0_Adress
+};
+«ENDIF»
+«IF (isSscSBATV1orV2Support(ssc.sscGeneral) == true)-»
+/*SBAT: Variables containing the start memory address of Boot Info Block*/
+/* PRQA S 1533 ++ */ /*The object is currently referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+/* PRQA S 0306 ++ */ /*they are assigning to the address memory, this is common in embedded programming */
+/* PRQA S 1531 1 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+const volatile Ssc_BootInfoBlock_StartAddress_Type Ssc_BootInfoBlock_StartMemoryAddress =
+{
+	(Ssc_BootInfoBlock_Type *) BootInfoBlock_Adress
+};
+«ENDIF»
+«IF Ssc_TxSecuredMsgList_nonSOMEIP(ssc.sscConfigSet.sscMessage).size > 0-»
+«FOREACH Ssc_TxSecuredMsgList_nonSOMEIP(ssc.sscConfigSet.sscMessage) AS CurrentMessage ITERATOR n-»
+/******************************************************************************
+ * Function name : Ssc_AtLeastOneActivePn_«CurrentMessage.shortName»
+ * Description   : For CAN traffic (AuthID 0x01...): checks ALL partial networks
+ *                 the Tx secure message «CurrentMessage.shortName» is related to.
+ *                 If ANY is active and PCSM has been sent, process the message.
+ *                 For non-CAN authenticated traffic (Ethernet / non-discoverable
+ *                 SOME/IP): always returns TRUE (no PN constraint).
+ * Parameter in  : none
+ * Parameter out : none
+ * Return value  : TRUE if any partial network is active and PCSM has been sent,
+ *                 FALSE otherwise. For non-CAN traffic: always returns TRUE.
+ *****************************************************************************/
+  /* [$Satisfies $SDD_SSC 531] */
+ /* PRQA S 1505 4 # The function is being called by another functions */
+FUNC(boolean, SUM_SSC_CODE) Ssc_AtLeastOneActivePn_«CurrentMessage.shortName-»(void)
+{
+«IF isSscMsg_CANTraffic(CurrentMessage)-»
+  boolean ret = FALSE;
+«IF CurrentMessage.sscSecOCRef.secOCFreshnessValueTruncLength < 64-»
+  uint16 i;
+  boolean pcsm_write_status[SSC_NUM_TX_SECURED_MESSAGES];
+«ENDIF-»
+
+  /* Iterate over all PNs and read status. */
+«FOREACH Ssc_TxPNsList(ssc.sscConfigSet.sscPN) AS CurrentPN-»
+  «FOREACH Ssc_TxSecureMessagesPNxList(CurrentPN.pNId.comMPncId,ssc.sscConfigSet.sscPN) AS Message ITERATOR i-»
+    «IF Message.shortName == CurrentMessage.shortName-»
+  if (TRUE == Rte_DRead_RP_PNC_ActiveTxPDUEnable_PN_«CurrentPN.pNId.shortName»_TxPDUGroups())
+  {
+  	«IF CurrentMessage.sscSecOCRef.secOCFreshnessValueTruncLength < 64-»
+    /* PRQA S 2877 3*/ // The number of iterations depends on the configuration
+    for (i = 0; i < SSC_PCSM_NUMBER_PNS; i++)
+    {
+      Ssc_PN_TxInformation[i].Ssc_RteIrvRead_TransmittedPCSM(pcsm_write_status);
+      /*Access to the position «i.counter0» of the «CurrentPN.shortName»_TransmittedPCSM array*/
+      if (pcsm_write_status[«i.counter0»] == TRUE)
+      {
+        ret = TRUE;
+      }
+    }
+    «ELSE-»
+    /* The freshness value counter length equals to 64 bits; The PCSM check is not needed. */
+    ret = TRUE;
+	«ENDIF-»
+  }
+    «ENDIF-»
+  «ENDFOREACH-»
+«ENDFOREACH-»
+  return ret;
+«ELSE-»
+  /* Non-CAN authenticated traffic (Ethernet / non-discoverable SOME/IP):
+   * No PN constraint -- message is always allowed to be transmitted. */
+  return TRUE;
+«ENDIF-»
+}
+
+«ENDFOREACH-»
+«ENDIF-»
+
+/* PRQA S 1531 3 # The object is referred in one file but the possibility if the scope of the object needs to be visible outside of the file */
+/* Mapping between the Key Slot Number configured in SSC and associated CSM Key configured in Csm to generate proper Rte_Call for each port per each KeySlot*/
+const Ssc_Csm_KeySlotIdMapping_Type Ssc_Csm_KeySlotIdMapping[SSC_CSM_KEYSLOTID_MAPPING_SIZE] = {
+«FOREACH ssc.sscConfigSet.sscKeySlotCsmKeyMapping AS mapping-»
+    { /* «mapping.shortName» */
+        «mapping.sscKeySlotNumber»u,
+        &Rte_Call_RP_SSC_Csm_KeyElement_«mapping.sscKeySlotNumber»_«mapping.csmKeyRef.shortName»_KeyElementSet,
+        &Rte_Call_RP_SSC_Csm_KeyElement_«mapping.sscKeySlotNumber»_«mapping.csmKeyRef.shortName»_KeyElementGet,
+        &Rte_Call_RP_SSC_Csm_KeyElement_«mapping.sscKeySlotNumber»_«mapping.csmKeyRef.shortName»_KeySetValid,
+    },
+«ENDFOREACH-»
+};
+
+«ENDFILE»
+«ENDDEFINE»

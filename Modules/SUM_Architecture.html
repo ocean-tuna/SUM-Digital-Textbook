@@ -655,7 +655,7 @@ const modules = {
              desc: 'Manages Partial Network (PN) communication control, deciding when each PN should be active or inactive. Coordinates enabling/disabling of PDU groups on the bus, evaluates activation criteria from local sensors and remote signals, and manages a 6-state FSM per PN.' },
   ssc:     { tag: 'SSC',      name: 'Security Service Coordinator', cat: 'Security',      catClass: 'cat-security',
              cx: 420, cy: 114,
-             desc: 'Manages message authentication (MAC-based CAN/Ethernet verification), key provisioning (SHE key slot lifecycle), freshness value management (anti-replay counters), SBAT validation (Signature Bypass Authorization Ticket), and diagnostic security (ECU unlock, encrypted DID/RID).' },
+             desc: 'Manages message authentication (MAC-based CAN/Ethernet SecOC verification), key provisioning (SHE key slot lifecycle, Bulk SHE FSM, APSRKP), freshness value management (5-byte FV, anti-replay counters), SBAT validation (V1/V2 state machines), diagnostic security (ECU unlock, encrypted DID/RID, RMEC), and XCP calibration security (SDV-6020).' },
   ssfm:    { tag: 'SSFM',     name: 'Signal Status & Fault Monitor', cat: 'Communication', catClass: 'cat-comm',
              cx: 700, cy: 114,
              desc: 'Monitors the quality and availability of signals received via CAN, Ethernet, and LIN buses. Evaluates authentication (SecOC), alive counters (E2E ARC), CRC integrity (E2E CRC), and communication status. Manages DTC reporting, UDS DID/RID services, and debouncing logic.' },
@@ -782,9 +782,10 @@ const connections = [
 
   // ── Cross-module data connections ──
   { from:'ssc', to:'ssfm', type:'swc', dir:'right',
-    label:'MAC Auth Status, Key Slot Verification, SecP Errors',
+    label:'MAC Auth Status, Key Slot Verification, SecP Errors, Key Provisioned',
     interfaces:[
       { port:'Rte_Read_SSC_SSFM_MacAuth_SG_<signal>',   kind:'S/R', dir:'SSC \u2192 SSFM', note:'MAC authentication enable flag per signal' },
+      { port:'PP_SSC_KeyProvisioned',                    kind:'S/R', dir:'SSC \u2192 SSFM', note:'Keys provisioned notification (bKeysProvisioned)' },
       { port:'PP_SSFM_SG_<signal>_FcI',                  kind:'S/R', dir:'SSFM output', note:'Fault indication for security (authentication)' },
       { port:'PP_SSFM_SG_<signal>_FcFA',                 kind:'S/R', dir:'SSFM output', note:'Fault active status for security' },
       { port:'PP_SSFM_SG_<signal>_Av',                   kind:'S/R', dir:'SSFM output', note:'Signal availability status' },
@@ -798,10 +799,10 @@ const connections = [
       { port:'SSC_E_SecureMessageMonitoringEvents',      kind:'S/R', dir:'SSC \u2192 SOH', note:'MAC failure type (Rx/Tx/Counter)' }
     ]},
   { from:'ssc', to:'diag', type:'swc', dir:'both',
-    label:'SetInitialReflashFlag, GetMEC / ReadMemory Security',
+    label:'SetInitialReflashFlag, DIAG_GetMEC / ReadMemory Security',
     interfaces:[
       { port:'DIAG_SetInitialReflashFlag',               kind:'S/R', dir:'DIAG \u2192 SSC', note:'Initial reflash flag for secure boot' },
-      { port:'PP_DIAG_SSC_GetMEC',                       kind:'S/R', dir:'DIAG \u2192 SSC', note:'MEC (Manufacturer Enable Counter) value' },
+      { port:'DIAG_GetMEC',                              kind:'S/R', dir:'DIAG \u2192 SSC', note:'MEC (Manufacturer Enable Counter) value' },
       { port:'SSC_DIAG_ReadMemoryByAddress_SecurityCheck', kind:'C/S', dir:'SSC \u2192 DIAG', note:'Memory access security validation' }
     ]},
   { from:'spm_sm', to:'srvcmgr', type:'swc', dir:'both',
@@ -817,6 +818,12 @@ const connections = [
       { port:'SPM_ServiceActivationStatusNotification',  kind:'S/R', dir:'SPM \u2192 SSFM', note:'Active services list + DTC allowed flags' },
       { port:'SPM_LossOfNodeIndication',                 kind:'S/R', dir:'SPM \u2192 SSFM', note:'Node DTC code + LOST/RECOVERED status' },
       { port:'Runnable_SSFM_ServiceActivationStatusReceived()', kind:'CB', dir:'trigger', note:'SSFM runnable triggered on status change' }
+    ]},
+  { from:'spm_sm', to:'ssc', type:'swc', dir:'left',
+    label:'ServiceActivationStatus (SOME/IP DTC Enable)',
+    interfaces:[
+      { port:'SPM_ServiceActivationStatusNotification',  kind:'S/R', dir:'SPM \u2192 SSC', note:'Active SOME/IP services list + DTC allowed flags' },
+      { port:'Runnable_SSC_ServiceActivationStatusReceived()', kind:'CB', dir:'trigger', note:'SSC callback on Ethernet service status change' }
     ]},
   { from:'srvcmgr', to:'ssfm', type:'swc', dir:'both',
     label:'DTC Status (U19A6) / FsFA Status, SD Missing Service',
@@ -902,14 +909,17 @@ const connections = [
       { port:'Com_ReceiveSignal() (authenticated)',     kind:'S/R', dir:'Com \u2192 SSC', note:'Receive MAC-protected CAN signals' }
     ]},
   { from:'ssc', to:'crypto', type:'bsw', dir:'right',
-    label:'Crypto operations (MAC, encrypt, sign, hash)',
+    label:'Crypto operations (MAC, encrypt, sign, hash, Csm_CustomSync)',
     interfaces:[
       { port:'Csm_MacGenerate() / Csm_MacVerify()',    kind:'C/S', dir:'SSC \u2192 CSM', note:'CMAC generation and verification' },
-      { port:'Csm_RbSheLoadKeySlot()',                 kind:'C/S', dir:'SSC \u2192 CSM', note:'SHE M1-M5 key provisioning protocol' },
+      { port:'Csm_CustomSync()',                       kind:'C/S', dir:'SSC \u2192 CSM', note:'Suspend/resume MAC operations during key load' },
+      { port:'Csm_KeySetValid()',                      kind:'C/S', dir:'SSC \u2192 CSM', note:'SHE key slot validation' },
       { port:'Csm_Encrypt() / Csm_Decrypt()',          kind:'C/S', dir:'SSC \u2192 CSM', note:'AES encryption for encrypted DIDs/RIDs' },
       { port:'Csm_SignatureVerify()',                   kind:'C/S', dir:'SSC \u2192 CSM', note:'RSA-2048 / EdDSA SBAT signature verify' },
       { port:'Csm_Hash() / Csm_RandomGenerate()',      kind:'C/S', dir:'SSC \u2192 CSM', note:'SHA-256 hash, ECU unlock seed generation' },
-      { port:'SecOC_GetTxFreshness/GetRxFreshness',    kind:'CB',  dir:'SecOC \u2192 SSC', note:'Freshness value callbacks for SecOC' }
+      { port:'SecOC_GetTxFreshness/GetRxFreshness',    kind:'CB',  dir:'SecOC \u2192 SSC', note:'Freshness value callbacks (5-byte FV ID)' },
+      { port:'Ssc_GetCsmJobId()',                      kind:'CB',  dir:'SecOC \u2192 SSC', note:'Dynamic CSM job resolution callout' },
+      { port:'SecOC_VerifyStatusOverride()',           kind:'C/S', dir:'SSC \u2192 SecOC', note:'SecOC_VerifyStatusConfiguration auth bypass' }
     ]},
 
   // SSFM -> BSW

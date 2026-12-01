@@ -1,0 +1,24 @@
+@startuml
+start
+:Retrieve CysInfoBlock and BootInfoBlock / Rpuk;
+if (CysInfoBlock Valid?) then (Yes)
+    :Call SscSetHWIO_e_SP_RegionInfo;
+    if (Retry needed?) then (Yes)
+        if (Retry limit reached?) then (Yes)
+        :Set internal error;
+        :ret = E_NOT_OK;
+        else (No)
+        :Update retry count;
+        :ret = E_PENDING;
+        endif
+    else (No)
+        :ret = E_OK;
+    endif
+else (No)
+    :Set internal error;
+    :ret = E_NOT_OK;
+endif
+
+:Return ret;
+stop
+@enduml

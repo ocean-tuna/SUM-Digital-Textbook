@@ -1,0 +1,53 @@
+10;7
+\textbf{Name};\textbf{Description/Comment}
+First_Time_Key_Provision_Flag;Specify the default value for all the KeySlot_Provision_Flags
+ECU_Provision_State_Flag;Specify the default value for the Ecu_Provision_State_Flag.
+SscMFG_KeyProvisionTimeInit;This parameter defines the initial value of the time (seconds) allotted to complete key provisioning in a Vehicle.
+SscDIAG_TimeOverheadInit;This parameter defines the init value of the time (milliseconds) allotted for diagnostics protocol overhead to send M1/M2/M3 values to ECU(s) security peripheral.
+SscPermitExecutionMask;Specify the Mask that SSC should check to enable normal operation from Init Mode.
+IntgrtedSecrtyPeriphrlKeyStrgPresent;Specify TRUE if you are using a Csm, False if Cal.
+InVehicleMessageAuthentictnSupprted;Specify TRUE if this module has protected messages to process.
+SscNumberOfKeySlotsSupported;This parameter represents the number of general purpose key slots implemented by the ECU's security peripheral. The minimum number is 2 while the maximum is 255. If the ECU does not have a security peripheral, it shall be set to 0.
+SSC_C_KeyProvisionBusy_RetryCount;During Key Provision, specify how many times the Ssc should retry when the Csm returns Busy.
+SscMacOpsCalibInit;Indicate if development calibration is enabled for Message Authentication. If set to 0x45, the development calibration for message authentication shall be allowed for one or more authenticated messages. If set to any value other than 0x45, the development calibration shall not be allowed for any authenticated messages.
+Ssc_Csm_Retry_Count;Specify how many times the Ssc shall retry when Csm returns Busy during Mac Gen or Mac Verify.
+Ssc_Csm_Retry_Delay;Specify the delay (in microseconds) the Ssc shall use when retrying a Busy Csm.
+Ssc_Nvm_Shutdown_Error_Timeout;To prevent the SSC from waiting for a confirmation from NVM for too long, specify a timeout (in ms) that SSC should wait for acknowledgement of write from NV Manager
+Ssc_PN_Active_Counter_Resync;Boolean flag to determine whether the SSC should accept a new counter value from a Counter Sync Message based on Partial Network becoming active.
+Ssc_RamGuard_Used;Boolean flag for controlling whether the SSC needs to use Ram Guard for certain critical RAM variables.
+Ssc_RamGuardUnlockFunc;This parameter contains the symbolic name (as a string) of the function that should be called to unlock any Ram Guard. Only required in Ssc_RamGuard_Used is true.
+Ssc_RamGuardLockFunc;This parameter contains the symbolic name (as a string) of the function that should be called to lock any Ram Guard. Only required in Ssc_RamGuard_Used is true.
+Ssc_RamGuardAPI_Header;"This parameter contains the symbolic name (as a string) of the header file containing the RamGuard APIs. Only required in Ssc_RamGuard_Used is true. example: ""ramguard.h"""
+SscGenerateInitRunnable;If set to True, this parameter will allow SSC to generate a runnable for the initialization routine, i.e. Runnable_Ssc_Init.
+SscInitFuncPeriodicity;SscInitFuncPeriodicity is used to specify the periodicity, in milliseconds, of the initialization runnable.
+SscGetActiveCounterSupported;This parameter will generate a Client/Server port interface for obtaining the current value of Active Counters of Rx Authenticated Messages through the GetActiveCounter operation. This requires as input parameter the message Authentication_ID specified in the MACT, while it returns the related Active Counter value as two 32-bit values.
+SscMainFunctionPeriodicity;The cycle time of the periodic main function of SSC. Defined in ms.
+SscDtc19A354TestFreqInit;Specify the initial value of the frequency in milliseconds of the test for the DTC U19A3_54
+SscCntSyncMsgTxDelayInit;This parameter defines the initial value of the delay (Time Duration in milliseconds) applied from the time of the PN activation detection after which SUM_SSC shall transmit Counter Sync Messages mapped to PN.
+SscCntSyncMsgPNStartUPTxRateInit;This parameter defines the initial rate (Time Duration in milliseconds) at which SUM_SSC shall transmit Counter Sync Messages mapped to a PN, upon detecting PN just became active.
+SscCntSyncMsgPNStartUPTxRateEndInit;This parameter defines the initial rate (Time Duration in milliseconds) at which SUM_SSC shall transmit Counter Sync Messages mapped to a PN, upon detecting PN just became active.
+SscCounterSyncByOneMacVerification;If set to true, the Active Counter synchronizes with the Tentative Counter after only 1 successful MAC verification instead of 2.
+SscRID04DB_MaxNumberOfDIDSupported;Parameter to configure the maximum number of supported DID for RID 0x04DB.
+SscRID04DBEncryptedDIDRead_Support;If set to True, this will generate all Client/Server port interface between the DCM , SUM_SSC and other SWc for RID0x04DB
+SscRID04DCEncryptedMemoryRead_Support;If set to True, this will generate all Client/Server port interface between the DCM and SUM_SSC for RID0x04DC.
+SscAPSRKP_Support;This Parameter enables/disables the support for the ECU regionalization at GM Assembly Plants and at Service Station (ASPSKP) feature.
+AdditionalAuthSoftPartSupported;This Parameter enables/disables the support for the Additional Authentication of Soft Parts (RID 0x05F6) feature.
+SscCsmEncryptParametersCheckEnabled;If TRUE,SSC checks that CsmEncryptDataMaxLength and CsmEncryptResultMaxLength are big enough for the maximum length of encrypted data.
+SscNvmAddlAuthFlagBlockRef;Reference to the NVM Block where Additional Authentication flag is stored. This reference is mandatory In ECU that supports RID 0x05F6.
+SscNvmBOCValidFlagBlockRef;Reference to the NVM Block where Back Office Security Counter flag are stored. This reference is mandatory In ECU that supports RID 0x0614.
+SscNvmShutdownStateBlockRef;Specify the NVM Block Reference for the Shutdown State Block.
+SscNvmEcuIDBlockRef;Specify the NVM Block Reference for the ECU_ID. If configured, SSC assumes ECU_ID is available through the RAM block configured in the ECU_ID NvMBlockDescriptor. If the ECU ID NvM block reference is not configured in SSC, the ECU ID shall be provided to SSC by an external SWC via an R‑Port (the external SWC reads the ECU ID and publishes it to SSC). For FSKA‑related features SSC extracts the ECU ID directly from the CysInfo Block. For non‑FSKA features SSC uses the ECU ID provided via the R‑Port. Note that the Tier‑1 is responsible to provide the P-Port and ensure the appropriate connection and data flow depending on FSKA support.
+SscNvmECU_Provision_State_FlagRef;Specify the NVM Block Reference for the ECU Provision State Flag.
+SscNvmKey_Slot_Provision_State_FlagRef;Specify the NVM Block Reference for the Key Slot Provision State Flags.
+SscNvmInitialReflashFlag_Ref;Specify the NVM Block Reference for the Initial Reflash Flag.
+SscNvmInitialSecurityLevelPassed_Ref;Specify the NVM Block Reference for the Initial Security Level Passed.
+SscCountersNvmBlockRef;Reference to the NVM Block where the Authoritative or Active counters are stored.
+SscEncryptedSessionKeyNvmBlockRef;Specify the NVM Block Reference for the Encrypted Session Key.
+SscEncryptedSessionKeyFlagNvmBlockRef;Specify the NVM Block Reference for the Encrypted Session Key Flag.
+SscNvmRMECBlockRef;Specify the NVM Block Reference for the RMEC.
+SscImproperShutdownIncrement;This parameter defines improper shutdown increment to indicate the increment value to be applied to the Authoritative Counters following an unsuccessful shutdown.
+SSC_BulkKeyLoadEnableRetryCnt;This parameter defines the number of retry attempts for enabling bulk SHE key load operation.
+SSC_BulkKeyLoadDisableRetryCnt;This parameter defines the number of retry attempts for disabling bulk SHE key load operation.
+SSC_UpdSysImageRetryCnt;This parameter defines the number of retry attempts for HSM system image update operation.
+SUM_SSC_HSM_MonitorTmr;This parameter defines the timeout value in milliseconds for HSM monitor timer operations. Used to monitor HSM operations and detect timeouts during security peripheral communications.
+SSC_RegionInfoRetryCnt;This parameter defines the maximum number of retry attempts for SscSetHWIO_e_SP_RegionInfo on retryable SP states.

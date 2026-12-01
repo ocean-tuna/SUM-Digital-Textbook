@@ -339,6 +339,7 @@
   <a href="#mod-tcs">TCS</a>
   <a href="#mod-diag">DIAG</a>
   <a href="#mod-pnc">PNC</a>
+  <a href="#mod-ssc">SSC</a>
   <a href="#mod-srvcmgr">SrvcMgr</a>
   <a href="#mod-spm">SPM</a>
   <a href="#mod-lnm">LNM</a>
@@ -391,10 +392,10 @@
 <section id="stats">
 <h2>Summary Statistics</h2>
 <div class="stats-row">
-  <div class="stat-card"><div class="num">9</div><div class="label">Modules</div></div>
-  <div class="stat-card"><div class="num">130+</div><div class="label">Containers</div></div>
-  <div class="stat-card"><div class="num">305+</div><div class="label">Parameters</div></div>
-  <div class="stat-card"><div class="num">185+</div><div class="label">References</div></div>
+  <div class="stat-card"><div class="num">10</div><div class="label">Modules</div></div>
+  <div class="stat-card"><div class="num">145+</div><div class="label">Containers</div></div>
+  <div class="stat-card"><div class="num">340+</div><div class="label">Parameters</div></div>
+  <div class="stat-card"><div class="num">240+</div><div class="label">References</div></div>
 </div>
 </section>
 
@@ -705,6 +706,167 @@
       Each PN gets its own <strong>SUM_PNC_PARTIAL_NETWORK_PARAMETER</strong> instance for per-PN Rx/Tx, sensors/signals, and DM/DTC timing.
       <strong>PNCGeneral</strong> defines global sync timing, execution mask, retry logic, and 4 runnable periodicities.
       <strong>ComM_PNC_Channel</strong> (1..8) maps ComM channels to CAN numbers.
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ==================== SSC ==================== -->
+<section id="mod-ssc" class="module-section">
+<div class="module-card">
+  <div class="module-header" onclick="toggleModule(this)">
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="badge" style="background:#dc2626;color:#fff;">SSC</span>
+      <h2>Security Service Coordinator</h2>
+    </div>
+    <span class="arrow">&#9654;</span>
+  </div>
+  <div class="module-body">
+    <div class="module-desc">
+      <strong>SSC</strong> (Security Service Coordinator) parameter definitions configure the core cryptographic environment, SecOC freshness values (5-byte FV IDs), CSM job bindings, SHE key slot lifecycle parameters, redundant flash CysInfoBlocks (0x2000, 0x4000), SBAT V1/V2 validation workflows, and DCM DID/RID diagnostic dispatchers.
+    </div>
+
+    <div class="pd-tree">
+      <div class="pd-node">
+        <div class="pd-header" onclick="toggleTree(this)">
+          <span class="pd-toggle">&#9654;</span>
+          <span class="pd-icon root">M</span>
+          <span class="pd-name">Ssc</span>
+          <span class="pd-mult">0..1</span>
+          <span class="pd-brief">&mdash; Security Service Coordinator module</span>
+        </div>
+        <div class="pd-children hidden">
+
+          <!-- SscGeneral Container -->
+          <div class="pd-node">
+            <div class="pd-header" onclick="toggleTree(this)">
+              <span class="pd-toggle">&#9654;</span>
+              <span class="pd-icon container">C</span>
+              <span class="pd-name">SscGeneral</span>
+              <span class="pd-mult">1..1</span>
+              <span class="pd-count">6 params</span>
+              <span class="pd-brief">&mdash; execution mask, periodicities, keyslots, general options</span>
+            </div>
+            <div class="pd-body">
+              <div class="pd-section-title">Parameters</div>
+              <div class="pd-hdr param-hdr"><span>Name</span><span>Type</span><span>Mult</span><span>Range</span><span>Default</span><span>Description</span></div>
+              <div class="pd-param"><span class="pn">SscPermitExecutionMask</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">0&ndash;255</span><span class="pdef">1</span><span class="pdesc">PermitExecution mask evaluated against SUSD PermitExecution status.</span></div>
+              <div class="pd-param"><span class="pn">SscMainExecutionPeriodicity</span><span class="type-badge type-float">FLOAT</span><span class="pm">1..1</span><span class="pr">1&ndash;1000</span><span class="pdef">5.0</span><span class="pdesc">Main cyclic runnable period in ms (Runnable_Ssc_Main).</span></div>
+              <div class="pd-param"><span class="pn">SscNumberOfKeyslotSupport</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">1&ndash;255</span><span class="pdef">10</span><span class="pdesc">Maximum number of SHE key slots supported for key provisioning and MAC tracking.</span></div>
+              <div class="pd-param"><span class="pn">SscDevErrorDetect</span><span class="type-badge type-bool">BOOL</span><span class="pm">1..1</span><span class="pr">&mdash;</span><span class="pdef">true</span><span class="pdesc">Enables Development Error Detection (Det) reporting.</span></div>
+              <div class="pd-param"><span class="pn">SscE0B4_APSRKPS</span><span class="type-badge type-bool">BOOL</span><span class="pm">0..1</span><span class="pr">&mdash;</span><span class="pdef">false</span><span class="pdesc">Enables DID 0xE0B4 APSRKP status response across all ECUs.</span></div>
+              <div class="pd-param"><span class="pn">SscImproperShutdownIncrement</span><span class="type-badge type-int">INT</span><span class="pm">0..1</span><span class="pr">0&ndash;65535</span><span class="pdef">100</span><span class="pdesc">Step increment added to anti-replay counters upon ungraceful shutdown.</span></div>
+            </div>
+          </div>
+
+          <!-- SscConfigSet Container -->
+          <div class="pd-node">
+            <div class="pd-header" onclick="toggleTree(this)">
+              <span class="pd-toggle">&#9654;</span>
+              <span class="pd-icon container">C</span>
+              <span class="pd-name">SscConfigSet</span>
+              <span class="pd-mult">1..1</span>
+              <span class="pd-brief">&mdash; DCM, CSM, SecOC, Keys, SBAT, and Memory configurations</span>
+            </div>
+            <div class="pd-children hidden">
+
+              <!-- SscDcmReferences -->
+              <div class="pd-node">
+                <div class="pd-header" onclick="toggleTree(this)">
+                  <span class="pd-toggle">&#9654;</span>
+                  <span class="pd-icon sub">S</span>
+                  <span class="pd-name">SscDcmReferences</span>
+                  <span class="pd-mult">1..1</span>
+                  <span class="pd-count">14 refs</span>
+                  <span class="pd-brief">&mdash; DID/RID references for UDS diagnostics</span>
+                </div>
+                <div class="pd-body">
+                  <div class="pd-desc">References to DCM DIDs (0xF081, 0xF084, 0xE0B1-0xE0B5, 0xE0C6, 0xE010) and RIDs (0x03D9, 0x0200, 0x0272, 0x0613, 0x0614).</div>
+                  <div class="pd-section-title">References</div>
+                  <div class="pd-hdr ref-hdr"><span>Name</span><span>Type</span><span>Mult</span><span>Target</span><span>Description</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_F081_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xF081 (Key Configuration Data).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_F084_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xF084 (Anti-Replay Counters).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_E0B1_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xE0B1 (KP Unique Identifier).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_E0B2_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xE0B2 (ECU ID Extension).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_E0B3_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xE0B3 (Root Public Key Hash).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_E0B4_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xE0B4 (APSRKP Regional Status).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_E0B5_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xE0B5 (SBAT Data Read/Write).</span></div>
+                  <div class="pd-ref"><span class="pn">SscDid_E0C6_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspDid</span><span class="pdesc">DID 0xE0C6 (Secure Boot Status).</span></div>
+                  <div class="pd-ref"><span class="pn">SscRid_03D9_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Dcm &rarr; DcmDspRoutine</span><span class="pdesc">RID 0x03D9 (Bulk SHE Key Load FSM &mdash; Mandatory for IVMAS).</span></div>
+                  <div class="pd-ref"><span class="pn">SscRid_0200_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspRoutine</span><span class="pdesc">RID 0x0200 (Legacy Individual Key Provisioning M1-M5).</span></div>
+                  <div class="pd-ref"><span class="pn">SscRid_0272_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspRoutine</span><span class="pdesc">RID 0x0272 (Provision All Keys).</span></div>
+                  <div class="pd-ref"><span class="pn">SscRid_0613_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspRoutine</span><span class="pdesc">RID 0x0613 (APSRKP Root Public Key Update).</span></div>
+                  <div class="pd-ref"><span class="pn">SscRid_0614_Ref</span><span class="type-badge type-ref">REF</span><span class="pm">0..1</span><span class="pr">Dcm &rarr; DcmDspRoutine</span><span class="pdesc">RID 0x0614 (Back-Office Security Counter).</span></div>
+                </div>
+              </div>
+
+              <!-- SscSBAT -->
+              <div class="pd-node">
+                <div class="pd-header" onclick="toggleTree(this)">
+                  <span class="pd-toggle">&#9654;</span>
+                  <span class="pd-icon sub">S</span>
+                  <span class="pd-name">SscSBAT</span>
+                  <span class="pd-mult">0..1</span>
+                  <span class="pd-count">3 params, 2 refs</span>
+                  <span class="pd-brief">&mdash; Signature Bypass Authorization Ticket config</span>
+                </div>
+                <div class="pd-body">
+                  <div class="pd-section-title">Parameters &amp; References</div>
+                  <div class="pd-hdr param-hdr"><span>Name</span><span>Type</span><span>Mult</span><span>Range</span><span>Default</span><span>Description</span></div>
+                  <div class="pd-param"><span class="pn">SscSBATTypeSupported</span><span class="type-badge type-enum">ENUM</span><span class="pm">1..1</span><span class="pr">NO_SBAT, SBAT_V1, SBAT_V2</span><span class="pdef">SBAT_V2</span><span class="pdesc">Supported SBAT architecture level.</span></div>
+                  <div class="pd-param"><span class="pn">SscSecureBootSupported</span><span class="type-badge type-bool">BOOL</span><span class="pm">1..1</span><span class="pr">&mdash;</span><span class="pdef">true</span><span class="pdesc">Enables Secure Boot integration and Part B verification.</span></div>
+                  <div class="pd-param"><span class="pn">SscBootInfoBlockStartAddress</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">0&ndash;0xFFFFFFFF</span><span class="pdef">0x00001000</span><span class="pdesc">Start address of flash Boot Info Block.</span></div>
+                  <div class="pd-ref"><span class="pn">SscSBATSignatureValidationJobRef</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">Csm &rarr; CsmJob</span><span class="pdesc">CSM Job for RSA-2048 PKCS v1.5 or Ed25519 signature verification.</span></div>
+                  <div class="pd-ref"><span class="pn">SscNvmSBATBlockRef</span><span class="type-badge type-ref">REF</span><span class="pm">1..1</span><span class="pr">NvM &rarr; NvMBlockDescriptor</span><span class="pdesc">NvM block for persistent 930-byte SBAT storage.</span></div>
+                </div>
+              </div>
+
+              <!-- SscCysInfoBlocks -->
+              <div class="pd-node">
+                <div class="pd-header" onclick="toggleTree(this)">
+                  <span class="pd-toggle">&#9654;</span>
+                  <span class="pd-icon sub">S</span>
+                  <span class="pd-name">SscCysInfoBlocks</span>
+                  <span class="pd-mult">2..2</span>
+                  <span class="pd-count">2 params</span>
+                  <span class="pd-brief">&mdash; Redundant flash blocks (0x2000, 0x4000)</span>
+                </div>
+                <div class="pd-body">
+                  <div class="pd-section-title">Parameters</div>
+                  <div class="pd-hdr param-hdr"><span>Name</span><span>Type</span><span>Mult</span><span>Range</span><span>Default</span><span>Description</span></div>
+                  <div class="pd-param"><span class="pn">SscCysInfoBlock_Id</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">0..1</span><span class="pdef">0</span><span class="pdesc">CysInfoBlock index (0 = Primary, 1 = Backup).</span></div>
+                  <div class="pd-param"><span class="pn">SscCysInfoBlock_StartAddress</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">0&ndash;0xFFFFFFFF</span><span class="pdef">0x00002000</span><span class="pdesc">Flash memory base address for regional security metadata.</span></div>
+                </div>
+              </div>
+
+              <!-- SscMemoryRange -->
+              <div class="pd-node">
+                <div class="pd-header" onclick="toggleTree(this)">
+                  <span class="pd-toggle">&#9654;</span>
+                  <span class="pd-icon sub">S</span>
+                  <span class="pd-name">SscMemoryRange</span>
+                  <span class="pd-mult">0..*</span>
+                  <span class="pd-count">3 params</span>
+                  <span class="pd-brief">&mdash; Whitelist and unlock memory address ranges</span>
+                </div>
+                <div class="pd-body">
+                  <div class="pd-section-title">Parameters</div>
+                  <div class="pd-hdr param-hdr"><span>Name</span><span>Type</span><span>Mult</span><span>Range</span><span>Default</span><span>Description</span></div>
+                  <div class="pd-param"><span class="pn">SscMemoryRangeType</span><span class="type-badge type-enum">ENUM</span><span class="pm">1..1</span><span class="pr">WHITELIST, UNLOCK</span><span class="pdef">WHITELIST</span><span class="pdesc">Classification used by encrypted read services and XCP boundary checks.</span></div>
+                  <div class="pd-param"><span class="pn">SscMemoryRangeStart</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">0&ndash;0xFFFFFFFF</span><span class="pdef">&mdash;</span><span class="pdesc">Starting memory address of protected block.</span></div>
+                  <div class="pd-param"><span class="pn">SscMemoryRangeEnd</span><span class="type-badge type-int">INT</span><span class="pm">1..1</span><span class="pr">0&ndash;0xFFFFFFFF</span><span class="pdef">&mdash;</span><span class="pdesc">Ending memory address of protected block.</span></div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+    <div class="explain-box">
+      <div class="title">How SSC ParamDef works with the module</div>
+      Configures the AUTOSAR SecOC freshness values (5-byte FV IDs), CSM cryptographic job bindings, SHE key slot lifecycle parameters, redundant flash CysInfoBlocks (0x2000/0x4000), SBAT V1/V2 validation workflows, XCP memory protection boundaries, and DCM DID/RID diagnostic dispatchers.
     </div>
   </div>
 </div>

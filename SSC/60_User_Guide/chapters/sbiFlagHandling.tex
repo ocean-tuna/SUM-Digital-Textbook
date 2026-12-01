@@ -1,0 +1,145 @@
+\chapter{SBI Flag Handling}
+\label{Section:SbiFlagHandling}
+Please, take into account that the following is valid if the SscGeneral/IntgrtedintgrtedSecrtyPeriphrl- KeyStrgPresentSec parameter is TRUE.\\ \\
+The SBI\_Unlock\_Flag is set and cleared by SUM\_SSC per the requirements in GB4001 allowing the user to bypass unlocking of an ECU.
+Essentially, the SBI\_Unlock\_Flag is set during SBAT\_Validation. The SSC is supposed to handle the reception of DID E0B5, DID F0F4 and consecutively implement the logic of SBAT validation to set/reset the flag.
+
+The parameter SscSBAT/SscSBATTypeSupported defines which SBAT is supported by the SSC: 
+\begin{itemize}
+	\item SBAT\_V1: SBAT v1 is supported. So, it is necessary to configure the SscSBAT container accordingly. 
+	\item SBAT\_V2: SBAT v2 is supported. So, it is necessary to configure the SscSBAT container accordingly. 
+\end{itemize}
+
+If the SBAT is not needed, you SHALL not configured the container SscConfigSet/SscSBAT.
+
+When enabling the SBAT support, add the subcontainer SscConfigSet/SscSBAT as shown in \ref{fig:SscSBATcontainer}.
+
+\begin{figure}[h!]
+		\centering
+		\includegraphics[scale=0.45]{images/SscSBAT_container.png}
+		\caption{SscConfigSet/SscSBAT Subcontainer}
+		\label{fig:SscSBATcontainer}
+\end{figure}
+
+If the SscSBAT container is configured, all the parameters within it shall be configured, as example see \ref{fig:SscSBATcontainerPopulated}. 
+
+\begin{figure}[h!]
+	\centering
+	\includegraphics[scale=0.45]{images/SscSBAT_container_populated.png}
+	\caption{SscConfigSet/SscSBAT Subcontainer Populated}
+	\label{fig:SscSBATcontainerPopulated}
+\end{figure}
+
+As for the first step, SSC shall be able to read the DID E0B5, DID F0F4 and store the received data on an NvM block if the content is validated. 
+
+The user shall configure the DCM by adding a DcmDspDid supporting the Identifier number "0xe0b5" and "0xf0f4" as in \ref{fig:e0b5_dcm} and \ref{fig:f0f4_dcm}. The DID SHALL be configured \textbf{asynchronously} as in \ref{fig:DcmAsyncConfig} to support the sequential write mechanism with retry handling described above. Then, the configured DID SHALL be linked in the SscSBAT/Did\_SBAT\_Reference. 
+
+Currently, SBAT V1 and SBAT V2 cannot coexist, so both DIDs share a single NvM block. Therefore, to enable the SSC to store the DID E0B5 and F0F4 data on NvM, the user needs to configure an NvMBlockDescriptor as shown in figures \ref{fig:SBAT_nvm}. Then, the configured NvM block SHALL be linked in the SscSBAT/SscNvmSBATBlockRef. 
+Please, set the NvM's parameter NvMSelectBlocForReadAll to TRUE to allow the NvM update the value of the NvMRamBlockDataAddress with the data stored in the NvM block.
+
+For SBAT V2, an additional NvM block is required for the SBI\_NewSBAT flag that follows the sequential write mechanism. This block stores the flag that indicates when new SBAT data has been successfully written. 
+The user needs to configure this NvMBlockDescriptor and link it via the appropriate SSC configuration parameter as shown in Figure \ref{fig:SBATV2Ref}. This block should also use the same persistence ID as the FBL block for shared configuration. The sequential write mechanism ensures this flag is only written after the SBAT DID data write completes successfully.
+
+Beside that, we need create a new NvM block for the Key-NBID, and it should use the same persistence ID as the FBL block for shared configuration, it will be mapped by SscNvmKeyNBIDBlockRef parameter as shown in figures \ref{fig:KeyNBID_nvm}.
+Please, set the NvM's parameter NvMSelectBlocForReadAll to TRUE to allow the NvM update the value of the NvMRamBlockDataAddress with the data stored in the NvM block.
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.45\textwidth]{images/e0b5_dcm.png}
+	\caption{Dcm Configuration for DID E0B5}
+	\label{fig:e0b5_dcm}
+\end{figure}
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.45\textwidth]{images/f0f4_dcm.png}
+	\caption{Dcm Configuration for DID F0F4}
+	\label{fig:f0f4_dcm}
+\end{figure}
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.45\textwidth]{images/SscSBAT_AsyncDcmConfig.png}
+	\caption{Dcm Asynchronous Configuration}
+	\label{fig:DcmAsyncConfig}
+\end{figure}
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.45\textwidth]{images/SBAT_nvm.png}
+	\caption{NvM Configuration for SBAT}
+	\label{fig:SBAT_nvm}
+\end{figure}
+
+The Csm reference shall be provided to SSC using SscSBATSignatureValidationJobRef to reference the CsmJob configured as described in \ref{Subsection:ExpectedCsmConfiguration} in the 'SBAT Signature Verification' item.
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.45\textwidth]{images/KeyNBID_nvm.png}
+	\caption{NvM Configuration for KEY\_NBID}
+	\label{fig:KeyNBID_nvm}
+\end{figure}
+
+When the SBAT version is V2, we also need to create the NvM blocks for the SBI Store Counter, the SBI Ignition Counter, the SBI New SBAT, and the AppNBID. These should use the same persistence ID as the FBL block for shared configuration. They will be mapped using the parameters as shown in Figure \ref{fig:SBATV2Ref}.
+
+Note: The parameter SscNvmAppNBIDBlockRef needs to be configured when the parameter SscSecureBootSupported is false (Secure Boot is not supported).
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.45\textwidth]{images/SBATV2Ref.png}
+	\caption{NvM Block References for SBAT V2}
+	\label{fig:SBATV2Ref}
+\end{figure}
+
+Also applying the above condition for the BOCValidFlagBlockRef in SscGeneral container.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.45\textwidth]{images/SscNvmBOCValidFlagBlockRef.png}
+	\caption{NvM Block References for BOCValidFlagBlockRef SBAT V2}
+	\label{fig:SBATV2BOCValidFlagBlockRef}
+\end{figure}
+
+The user needs to properly configure these two parameters to ensure the correct use cases:
+
+\begin{itemize} 
+	\item SBAT\_V1: If the parameter SscSBATTypeSupported is configured as SBAT\_V1 and SscSecureBootSupported is configured as false, then SBAT v1 flow will be executed.
+	\item SBAT\_V1: If the parameter SscSBATTypeSupported is configured as SBAT\_V1 and SscSecureBootSupported is configured as true, then SBAT v1 flow will be executed with the SBAT Security Control Verification Part B.
+	\item SBAT\_V2: If the parameter SscSBATTypeSupported is configured as SBAT\_V2 and SscSecureBootSupported is configured as false, then SBAT v2 flow will be executed with the SBAT Security Control Verification Part A.
+	\item SBAT\_V2: If the parameter SscSBATTypeSupported is configured as SBAT\_V2 and SscSecureBootSupported is configured as true, then then SBAT v2 flow will be executed with the SBAT Security Control Verification Part B.
+\end{itemize}
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.45\textwidth]{images/SBATandSB.png}
+	\caption{Relationship between SBATType and SecureBoot}
+	\label{fig:SBATTypeandSB}
+\end{figure}
+
+Additionally, the parameter SscAPSRKP\_Support is configured as true and is applicable for ECUs that support APSRKP / FSKA.
+
+The ECU ID Ext within SBAT V2 is compared to the stored ECU ID Ext will be checked during the flow of SBAT Security Control Verification Part A.
+
+When SecureBoot and SBAT (V1 or V2)  are supported, we need to map the SSC module with the GHSM CDD module through the GhsmCdd\_IF\_General and GhsmCdd\_IF\_Sbat interfaces to generate the API functions required for the SSC to handle the SBAT validation logic.
+\\\textbf{NOTE:}  If the Sba ticket is not successfully validated, the SSC stores the default value in the \newline Ssc\_SBAT\_Image buffer and in the NvM.
+
+% The SSC expects the SBAT\_Validation will be performed by user software. To support this process, the AUTOSAR Interface “SSC\_SWC\_GetSBI” has been created.
+% The user software should create the server side of this interface. The Interface “SSC\_SWC\_GetSBI” has 4 operations:
+% \begin{itemize}
+% 	\item \textit{StartSBATicketValidation} and \textit{ValidateSBATicket} are always available
+% 	\item \textit{UnlockLevelsOpened} and \textit{IVNMsgAuthBitValue} are only available when Regional Key Provisioning is supported
+% \end{itemize}
+% When the MAC\_OPS\_CAL value is 0x45, the SSC will invoke StartSBATicketValidation first. Afterwards, the ValidateSBATicket will be periodically invoked to check status. The ValidateSBATicket Server should return SBAT\_PENDING if it has not completed processing. When the process is complete, return SBAT\_COMPLETE, along with the Boolean result. This result will be assigned to SBI\_Unlock\_Flag.
+% The sequence diagram in \ref{fig:sbatv} shows the usage.
+
+% If ECU is supporting APS Regional Key Provisioning and MAC\_OPS\_CAL value is 0x45, the SSC will invoke IVNMsgAuthBitValue to get the value of IVN Message Authentication bit of the Security Controls Adjusted parameter within the SBA Ticket for the use of the development calibration for message authentication features.
+
+% If ECU is supporting APS Regional Key Provisioning and the SBA ticket is validated successfully, the SSC will invoke UnlockLevelsOpened to get the value of Unlock Levels Opened in the SBA ticket. SSC will store the Unlock Levels Opened information in secure RAM for the use in ECU Unlock security access feature.
+
+% %images
+% \begin{figure}[h!]
+% 	\centering
+% 	\includegraphics[scale=0.65]{images/sbatVal.png}
+% 	\caption{Sequence Diagram of a successful SBAT Validation}
+% 	\label{fig:sbatv}
+% \end{figure}

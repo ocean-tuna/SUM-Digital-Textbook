@@ -1,0 +1,37 @@
+@startuml activitydiagramreceivemessage
+<style>
+activity {
+  StartColor #B8CED9
+  EndColor #B8CED9
+  BackgroundColor #B8CED9
+  LineColor black
+  FontName Bitstream Vera Sans
+}
+diamond {
+    BackgroundColor #B8CED9
+    LineColor black
+    FontColor black
+    FontName Bitstream Vera Sans
+    FontSize 13
+  }
+arrow {
+    LineColor black
+    FontColor black
+    FontName Bitstream Vera Sans
+    FontSize 13
+  }
+</style>
+start
+if (Proc_State<n> ?) then (yes)
+ :Read Port SignalGroup Data \n Save Port Data \n Build MACVerify Payload Buffer \n SetProc_State<n> to Busy;
+  if (Async Mode?) then (yes)
+   :Async Verify;
+  else (no)
+   :Sync Verify;
+   :Verify MAC \n Publish Port Data \n E-Verify;
+  endif
+else (no)
+ :Error Handling;
+endif
+stop
+@enduml

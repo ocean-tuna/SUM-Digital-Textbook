@@ -1,0 +1,18 @@
+\chapter{Deployment View}
+
+\section{Resource limits}
+
+N/A
+
+\section{Hardware resources}
+
+\subsection{Communication channels}
+
+SUM_SSC can act as transmitter and receiver of authenticated messages and/or non-authenticated messages having an ARC, PV, CS and/or CRC. These functionalities are based on the logic concept of Message exchanged among ECUs and are independent on the type of communication channel used.
+
+\subsection{External hardware dependencies}
+
+The applicability of SUM_SSC is strongly dependent on the HW present on the target ECU. If the target ECU has a HSM providing security functions, all the SUM_SSC functionalities described in the previous sections are available. If the target ECU relies on a SW library such as AUTOSAR Cal for the security functions, SUM_SSC provides only the ECU Unlock functionality (as also described in Section~\ref{sec:moduleconfig}).
+
+In case the target ECU has a HSM and the Message Authentication is configured in Synchronous mode, SUM_SSC uses the AUTOSAR Csm interfaces to request the security services to the HSM. More specifically, this SUM_SSC release uses the \textbf{CSAI APIs supported by ESCRYPT CycurHSM v2.X} and is not compatible with other versions of CycurHSM and with HSM SW provided by other vendors.
+
